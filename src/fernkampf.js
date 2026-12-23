@@ -1,5 +1,6 @@
 // Fernkampf: gefundene Waffen, Geschosse, Federn. Stahl und Staub, keine Leuchtgeschosse.
 import * as THREE from 'three';
+import { punktlicht } from './licht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hoehe } from './welt.js';
 import { WAFFEN } from './arsenal.js';
@@ -68,7 +69,7 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
   F.leeren = () => { for (const s of S) scene.remove(s.m); S.length = 0; risse.length = 0; };
   // Fundstücke: Waffe auf einer Kiste, dreht sich langsam
   F.fundstuecke = []; const kiste = new THREE.BoxGeometry(.9, .55, .6), holz = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: .9 });
-  F.lege = (w, pos) => { const g = new THREE.Group(), m = modell(w.id), k = new THREE.Mesh(kiste, holz), b = new THREE.Mesh(new THREE.BoxGeometry(.94, .06, .64), dunkel); k.position.y = .27; b.position.y = .5; k.castShadow = k.receiveShadow = true; m.scale.setScalar(1.7); m.position.y = 1.15; const l = new THREE.PointLight(0xffd2a0, 5, 5, 1.8); l.position.y = 1.6; g.add(k, b, m, l); g.position.copy(pos); scene.add(g); F.fundstuecke.push({ g, m, w }); };
+  F.lege = (w, pos) => { const g = new THREE.Group(), m = modell(w.id), k = new THREE.Mesh(kiste, holz), b = new THREE.Mesh(new THREE.BoxGeometry(.94, .06, .64), dunkel); k.position.y = .27; b.position.y = .5; k.castShadow = k.receiveShadow = true; m.scale.setScalar(1.7); m.position.y = 1.15; const l = punktlicht(0xffd2a0, 5, 5, 1.8); l.position.y = 1.6; g.add(k, b, m, l); g.position.copy(pos); scene.add(g); F.fundstuecke.push({ g, m, w }); };
   F.finde = (t, frei) => { for (let i = F.fundstuecke.length - 1; i >= 0; i--) { const f = F.fundstuecke[i]; f.m.rotation.y = t * .9; f.m.position.y = 1.15 + Math.sin(t * 1.7) * .06; if (frei && f.g.position.distanceTo(H.pos) < 1.9) { scene.remove(f.g); F.fundstuecke.splice(i, 1); if (!H.waffen.includes(f.w.id)) H.waffen.push(f.w.id); H.waffeNr = H.waffen.length - 1; H.mun = 100; H.zeigt = 2.5; ton('lootU'); H.beiWaffe?.(f.w); } } };
   F.raeumen = () => { for (const f of F.fundstuecke) scene.remove(f.g); F.fundstuecke.length = 0; };
   return F;

@@ -1,5 +1,6 @@
 // Ablauf: Verlag → Menü → Markt → Brücke → Minenhof → Arena (Gallows Jack → Iron Verdict) → Frachtbuch
 import * as THREE from 'three';
+import { punktlicht, lichtvorrat } from './licht.js';
 import { realism } from './kit/stage.js';
 import { baueWelt, hoehe, himmel, mitte, ORT, NADEL, KAMMER } from './welt.js';
 import { ladeSkelett, ladeKampf, ladeFigur, stehend } from './figur.js';
@@ -9,10 +10,11 @@ import { baueHeld, STUFEN, SPECIALS, TECHNIK, LADEN } from './held.js';
 import { baueSchwert, baueFluegel } from './solaris_teile.js';
 import { baueGegner } from './gegner.js';
 import { KUNST, PASSIV, WAFFEN } from './arsenal.js';
-import { UNIKATE, EIG } from './feinde.js';
+import { UNIKATE, EIG, TYPEN } from './feinde.js';
 import { ITEMS, PLATZ, RANG, STREU, item, baueBeute } from './beute.js';
 import { NOTIZEN, FEUER } from './funde.js';
 import { AU, sfx } from './ton.js';
+import { symbol, zeichne } from './symbole.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), body = document.body, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), powerPreference: 'high-performance' }), handy = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 1.25 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 1500);
@@ -30,7 +32,7 @@ const [, ...fig] = await Promise.all(teile.map((n, i) => (i ? n === 'solaris' ? 
 const fl = F => (S.fluegel = baueFluegel(F)), schwert = baueSchwert(), H = baueHeld({ scene, FX, ton, welt: W, schwert, fluegel: fl }), G = baueGegner({ scene, FX, ton, welt: W, held: H });
 const platz = (z, dx, r, s) => { const x = mitte(z) + dx; return [x, hoehe(x, z), z, r, s]; }, tiere = stehend('laeufer', [platz(-33, 11.5, 1.2, 1), platz(-61, -11, -.6, 1.06), platz(-68, 9, 2.2, .94), platz(-24, -12.5, .4, 1)]); scene.add(tiere);
 H.gegner = () => G.liste; H.treffer = o => { bruchwand(o); return G.treffer(o); }; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(0, ORT.start[1]), ORT.start[1]); H.blick = Math.PI;
-const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .34, glow: .12, sky: 0xb5aa9e, bloom: .3, exposure: .92, focus: fokus, adaptive: !Q.has('test') });
+const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .34, glow: .12, sky: 0xb5aa9e, bloom: .3, exposure: .92, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 5 : 9); fx.refresh();
 
 const BE = baueBeute({ scene, FX, ton, H });
 /** Bruchwand im Hof: gibt nur schweren Hieben, Sprengungen und Sturzangriffen nach */
@@ -39,7 +41,7 @@ function bruchwand(o) { const B = W.bruch; if (!B.zu || o.nur || S.lage !== 'spi
 // ---------- Anzeigen ----------
 const UI = { boss: $('.boss'), hp: $('.hp i'), hpu: $('.hp u'), en: $('.en i'), held: $('.held'), stufe: $('.stufe'), ahnen: $('.ahnen'), hitze: $('.hitze'), hi: $('.hitze i'), ziel: $('.ziel'), zielT: $('.ziel span'), marke: $('.marke'), hinweis: $('.hinweis'), rede: $('.rede'), ort: $('.ort'), mat: $('.mat b'), za: $('.zaehler'), zab: $('.zaehler b'), aT: $('.auftrag b'), aD: $('.auftrag span'), slots: [...document.querySelectorAll('[data-slot]')] };
 const sk = (e, v) => { const t = `scaleX(${klemm(v, 0, 1).toFixed(3)})`; if (e._t !== t) e.style.transform = e._t = t; }, tx = (e, v) => { if (e._v !== v) e.textContent = e._v = v; }, kl = (e, k, an) => { if (e['_' + k] !== an) e.classList.toggle(k, e['_' + k] = an); };
-let hz, rz; const hinweis = (t, d = 3.2) => { UI.hinweis.textContent = t; UI.hinweis.classList.add('an'); clearTimeout(hz); hz = setTimeout(() => UI.hinweis.classList.remove('an'), d * 1000); };
+let hz, rz; const hinweis = (t, d = 3.2) => { if (UI.hinweis._v !== t) UI.hinweis.textContent = t; if (UI.hinweis._v !== t && t.includes('[[')) UI.hinweis.innerHTML = UI.hinweis.innerHTML.replace(/\[\[(\w+)\]\]/g, (_, n) => `<i class="zk">${symbol(n)}</i>`); UI.hinweis._v = t; UI.hinweis.classList.add('an'); clearTimeout(hz); hz = setTimeout(() => UI.hinweis.classList.remove('an'), d * 1000); };
 const rede = (wer, t, d = 3.4) => { UI.rede.children[0].textContent = wer; UI.rede.children[1].textContent = t; UI.rede.classList.add('an'); clearTimeout(rz); rz = setTimeout(() => UI.rede.classList.remove('an'), d * 1000); };
 const ort = (a, b) => { UI.ort.children[0].textContent = a; UI.ort.children[1].textContent = b; UI.ort.classList.add('an'); setTimeout(() => UI.ort.classList.remove('an'), 3600); };
 const taste = (t, p, m) => I.art === 'pad' ? p : I.art === 'touch' ? m : t;
@@ -105,15 +107,22 @@ function technikTafel(zurueckZu = weiter) {
       liste.replaceChildren(...Object.entries(SPECIALS).sort((a, b) => H.specialKann.has(b[0]) - H.specialKann.has(a[0])).map(([id, k]) => { const hat = H.specialKann.has(id), wo = H.slots.indexOf(id); if (!hat && k.fund) return zeile('', 'Noch nicht gefunden', { comet: 'Liegt auf einer Felsnadel im Wind', feathers: 'Krail schreibt es nicht in die Bücher', oath: 'Der Kettenwärter hat es verschlossen' }[id], [], ''); return zeile(k.fund ? 'Fund' : 'Schule', k.name, k.text, hat ? [0, 1].map(i => { const b = knopf(i ? taste('E', 'RT', 'II') : taste('Q', 'RB', 'I'), () => { if (wo === 1 - i) H.slots[1 - i] = H.slots[i]; H.slots[i] = id; ton('equip'); slotsZeigen(); }); if (wo === i) b.className = 'liegt'; b.setAttribute('aria-label', `${k.name} auf Platz ${i + 1}`); return b; }) : [knopf('Lernen (2)', () => { H.punkte -= 2; H.specialKann.add(id); ton('equipW'); }, H.punkte < 2)], hat ? 'hat' : H.punkte >= 2 ? 'geht' : ''); })); }
     if (reiter === 'item') { leg.textContent = `${H.items.length} von ${ITEMS.length} gefunden. Je ein Stück für Klinge, Rüstung und Amulett.`;
       liste.replaceChildren(...[...ITEMS].sort((a, b) => H.items.includes(b.id) - H.items.includes(a.id)).map(x => { const hat = H.items.includes(x.id); return hat ? zeile(PLATZ[x.platz], x.name, `${x.text}. <q>${x.spruch}</q>`, [(() => { const b = knopf(H.traegt(x.id) ? 'Ablegen' : 'Anlegen', () => { H.lege(x.id); ton('equip'); }); if (H.traegt(x.id)) b.className = 'liegt'; return b; })()], 'hat rang' + x.rang) : zeile(PLATZ[x.platz], 'Noch nicht gefunden', x.rang === 2 ? 'Legendär. Zwischenbosse und Verstecke' : 'Unikate, Truhen, seltene Beute', [], ''); })); }
-    if (reiter === 'waffe') { leg.textContent = `${H.waffen.length} von ${WAFFEN.length} gefunden. ${taste('V schießt, B wechselt', 'LT schießt, Steuerkreuz wechselt', '„Schuss“ feuert, „Waffe“ wechselt')}. Nahkampftreffer füllen die Munition.`;
+    if (reiter === 'waffe') { leg.textContent = `${H.waffen.length} von ${WAFFEN.length} gefunden. ${taste('V schießt, B wechselt', 'LT schießt, Steuerkreuz wechselt', 'Das Waffenzeichen feuert, die Pfeile wechseln')}. Nahkampftreffer füllen die Munition.`;
       liste.replaceChildren(...WAFFEN.map(w => { const i = H.waffen.indexOf(w.id); return i < 0 ? zeile('', 'Noch nicht gefunden', w.id === 'schwarm' ? 'Gallows Jack trägt sie bei sich' : 'Liegt irgendwo in Khepri auf einer Kiste', [], '') : zeile(`${Math.floor(100 / w.kosten)} Schuss`, w.name, w.text, [i === H.waffeNr ? el('em', '', 'In der Hand') : knopf('Nehmen', () => { H.waffeNr = i; ton('equip'); })], 'hat'); })); }
   };
   T.querySelectorAll('[data-reiter]').forEach(b => { b.onclick = () => { reiter = b.dataset.reiter; T.scrollTop = 0; mal(); }; }); mal(); T.querySelector('.zu').onclick = () => { T.hidden = true; sichere(); zurueckZu(); };
 }
 const kunstE = [...document.querySelectorAll('[data-kunst]')], waffeE = $('.waffe');
-function arsenalZeigen() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), t = document.querySelector(`[data-taste=kunst${i + 1}]`); tx(kunstE[i].children[1], k ? k.name : 'leer'); kunstE[i].classList.toggle('passiv', !!k?.passiv); t.textContent = k ? k.kurz || 'Passiv' : '–'; t.classList.toggle('passiv', !k || !!k.passiv); }); }
-function arsenalLauf() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), p = k && !k.passiv ? klemm((H.kunstPause[id] || 0) / k.pause, 0, 1) : 0, t = document.querySelector(`[data-taste=kunst${i + 1}]`); kl(kunstE[i], 'da', !!k && p <= 0); const v = `${Math.round(p * 100)}%`; if (t._p !== v) { t._p = v; t.style.setProperty('--p', v); kunstE[i].style.setProperty('--p', v); } }); const w = H.fern.waffe(); kl(body, 'bewaffnet', !!w); if (w) { tx(waffeE.children[1], w.kurz); sk(waffeE.querySelector('u'), H.mun / 100); kl(waffeE, 'leer', H.mun < w.kosten); } }
-H.beiWaffe = w => { ort(w.name, w.text); hinweis(H.waffen.length === 1 ? `${taste('V', 'LT', 'Schuss')} schießt. Nahkampftreffer füllen die Munition.` : `${taste('B', 'Steuerkreuz', '„Waffe“')} wechselt die Waffe`, 5); sichere(); };
+/** Steuerungstafel am Handy: Zeichen statt Tasten */
+const TOUCH = [['schlag', 'Leichter Hieb'], ['charge', 'Schwerer Hieb, halten lädt in 3 Stufen'], ['dash', 'Ausweichen'], ['sprung', 'Springen, in der Luft halten: gleiten'], ['schild', 'Parade, halten für Flügelschild'], ['roar', 'Specials, je nach Wahl'], ['klingensturm', 'Kampfkünste, je nach Wahl'], ['ahnen', 'Ahnenstufe bei voller Energie'], ['feuer', 'Schießen, zeigt deine Waffe'], ['wechsel', 'Waffe wechseln'], ['ziel', 'Ziel festhalten'], ['aktion', 'Aktion'], ['pause', 'Pause, Arsenal, Speichern']];
+function touchTafel() { const d = $('.steuerung'); if (I.art !== 'touch' || d.classList.contains('mitbild')) return; d.classList.add('mitbild'); d.innerHTML = TOUCH.map(([n, t]) => `<div><dt><i class="zk">${symbol(n)}</i></dt><dd>${t}</dd></div>`).join(''); }
+$('.steuerung').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.hidden = true; });
+const feuerE = document.querySelector('[data-taste=feuer]'); for (const [n, t] of Object.entries({ schlag: 'Leichter Hieb', charge: 'Schwerer Hieb, halten lädt', dash: 'Ausweichen', sprung: 'Sprung', schild: 'Parade, halten für Flügelschild', ahnen: 'Ahnenkraft', aktion: 'Aktion', feuer: 'Schuss', wechsel: 'Waffe wechseln', ziel: 'Ziel festhalten', pause: 'Pause' })) zeichne(document.querySelector(`[data-taste=${n}]`), n, '', t);
+/** Zeichen in der Leiste rechts unten */
+function zeichen2(zeile, n) { let e = zeile.querySelector('.bild'); if (!e) { e = document.createElement('i'); e.className = 'bild'; zeile.append(e); } if (e._n !== n) { e._n = n; e.innerHTML = symbol(n); } }
+function arsenalZeigen() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), t = document.querySelector(`[data-taste=kunst${i + 1}]`); tx(kunstE[i].children[1], k ? k.name : 'leer'); zeichen2(kunstE[i], k ? k.passiv ? 'passiv' : k.id : 'leer'); kunstE[i].classList.toggle('passiv', !!k?.passiv); zeichne(t, k ? k.passiv ? 'passiv' : k.id : 'leer', '', k ? k.name : 'Kampfkunst, leer'); t.classList.toggle('passiv', !k || !!k.passiv); }); }
+function arsenalLauf() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), p = k && !k.passiv ? klemm((H.kunstPause[id] || 0) / k.pause, 0, 1) : 0, t = document.querySelector(`[data-taste=kunst${i + 1}]`); kl(kunstE[i], 'da', !!k && p <= 0); const v = `${Math.round(p * 100)}%`; if (t._p !== v) { t._p = v; t.style.setProperty('--p', v); kunstE[i].style.setProperty('--p', v); } }); const w = H.fern.waffe(); kl(body, 'bewaffnet', !!w); if (w) { tx(waffeE.children[1], w.kurz); zeichen2(waffeE, w.id); zeichne(feuerE, w.id, '', `Schuss: ${w.name}`); sk(waffeE.querySelector('u'), H.mun / 100); kl(waffeE, 'leer', H.mun < w.kosten); } }
+H.beiWaffe = w => { ort(w.name, w.text); hinweis(H.waffen.length === 1 ? `${taste('V', 'LT', '[[feuer]]')} schießt. Nahkampftreffer füllen die Munition.` : `${taste('B', 'Steuerkreuz', '[[wechsel]]')} wechselt die Waffe`, 5); sichere(); };
 H.beiLeerMun = () => hinweis('Leer. Nahkampftreffer füllen die Munition.', 1.4); H.beiKunst = k => H.beiMeldung(bild2.copy(H.pos).setY(H.pos.y + 2.5), k.name);
 /** Waffenkisten, die noch nicht gefunden sind */
 function kisten() { H.fern.raeumen(); for (const w of WAFFEN) if (w.z != null && !H.waffen.includes(w.id)) { const x = mitte(w.z) + w.dx, p = V(x, 0, w.z); W.stoss(p, .8); p.y = hoehe(p.x, p.z); H.fern.lege(w, p); } }
@@ -160,7 +169,7 @@ function ausbau() {
   const k = 6 + H.klinge * 5, w = [['Klinge schärfen', () => { H.material -= k; H.klinge++; ton('equipW'); hinweis(`Eidbrecher +${H.klinge}`); weiter(); }, `${k} Schrott, +14 % Schaden`, H.material < k]];
   w.push(['Arsenal', () => technikTafel(weiter), `${H.punkte} Lernpunkte`]); w.push(['Zurück', weiter]); tafel('Feldschmiede', `Du hast ${H.material} Schrott. Eidbrecher ist auf +${H.klinge} geschärft.`, w);
 }
-const slotsZeigen = () => H.slots.forEach((n, i) => { UI.slots[i].children[1].textContent = SPECIALS[n].name; const b = document.querySelector(`[data-taste=special${i + 1}]`); b.textContent = { roar: 'Roar', feathers: 'Federn', oath: 'Oath' }[n] || SPECIALS[n].name.split(' ')[0]; }); slotsZeigen();
+const slotsZeigen = () => H.slots.forEach((n, i) => { UI.slots[i].children[1].textContent = SPECIALS[n].name; const b = document.querySelector(`[data-taste=special${i + 1}]`); zeichne(b, n, '', SPECIALS[n].name); zeichen2(UI.slots[i], n); }); slotsZeigen();
 
 // ---------- Kapitel ----------
 /** Aufzeichnung lesen */
@@ -169,7 +178,7 @@ const bei = (z, dx = 0) => { const x = mitte(z) + dx; return V(x, hoehe(x, z), z
 function welle(liste, danach) { S.wellen = { liste, i: 0, danach }; naechsteWelle(); }
 function naechsteWelle() { const w = S.wellen, z = w.liste[w.i++]; for (const [dx, zz, o] of z) G.legion(mitte(zz) + dx, zz, typeof o === 'string' ? { typ: o } : o); AU.setMood?.('combat'); }
 /** Kurze Hinweise im ersten Kampf, einer nach dem anderen */
-function kampfTipps() { const T = [[.5, 'Leicht und schwer mischen: jede Folge gibt einen anderen Hieb'], [9, `${taste('Rechtsklick', 'Y', 'Schwer')} halten lädt in drei Stufen`], [18, `Goldenes Zeichen: kurz ${taste('F', 'LB', 'Parade')} antippen und zurückschlagen`], [27, `Rotes Zeichen: mit ${taste('Umschalt', 'B', 'Dash')} ausweichen`], [38, 'Kniet ein Gegner, beendet der nächste Hieb den Kampf']]; T.forEach(([t, x]) => setTimeout(() => { if (S.phase === 'marktKampf' && S.lage === 'spiel') hinweis(x, 5.5); }, t * 1000)); }
+function kampfTipps() { const T = [[.5, 'Leicht und schwer mischen: jede Folge gibt einen anderen Hieb'], [9, `${taste('Rechtsklick', 'Y', '[[charge]]')} halten lädt in drei Stufen`], [18, `Goldenes Zeichen: kurz ${taste('F', 'LB', '[[schild]]')} antippen und zurückschlagen`], [27, `Rotes Zeichen: mit ${taste('Umschalt', 'B', '[[dash]]')} ausweichen`], [38, 'Kniet ein Gegner, beendet der nächste Hieb den Kampf']]; T.forEach(([t, x]) => setTimeout(() => { if (S.phase === 'marktKampf' && S.lage === 'spiel') hinweis(x, 5.5); }, t * 1000)); }
 function zwboss(typ, z, danach) { G.leeren(); S.wellen = { liste: [], i: 0, danach }; const g = G.legion(mitte(z), z, { typ }); g.pos.y = hoehe(g.pos.x, z) + 7; g.warte = 1.6; bossleiste(g); AU.setMood?.('boss'); return g; }
 /** Kurzer Auftritt eines Zwischenbosses. Solaris und der Gegner stehen sich gegenüber */
 function zwszene(z, worte, ende) { const g = G.zwboss, p = g.pos, y = hoehe(p.x, z), a = H.pos; H.blick = Math.atan2(p.x - a.x, p.z - a.z); g.warte = 99; const n = V(p.x - a.x, 0, p.z - a.z).normalize(), s = V(n.z, 0, -n.x), k = (v, h, r) => V(p.x, y + h, z).addScaledVector(n, v).addScaledVector(s, r); szene([[worte[0][2], k(-6.5, .7, 2.6), k(-5, 1.1, 1.8), k(0, 1.4, 0), k(0, 2.2, 0), () => { rede(worte[0][0], worte[0][1], worte[0][2]); ton('boss'); body.classList.add('bosszeigt'); S.fuell = 0; }], [worte[1][2], V(a.x, a.y + 1.9, a.z).addScaledVector(n, -4.4).addScaledVector(s, -1.6), V(a.x, a.y + 1.8, a.z).addScaledVector(n, -3.9).addScaledVector(s, -1.3), k(0, 1.6, 0), k(0, 1.6, 0), () => rede(worte[1][0], worte[1][1], worte[1][2])]], () => { if (!g.tot) g.warte = .8; S.yaw = H.blick; ende(); }); }
@@ -247,9 +256,9 @@ const SCHMIEDE = bei(-236, 7);
   o(Z(.75, .9, .8, 10), ro, 0, .4, 0); o(Z(.62, .62, .06, 10), gl, 0, .8, 0); o(Z(.8, .8, .12, 10, 1, true), st, 0, .84, 0); o(Z(.2, .75, .7, 10), st, 0, 2.2, 0); o(Z(.17, .17, 1.9, 10), st, 0, 3.4, 0); for (const [x, z] of [[.65, .3], [-.65, .3], [0, -.7]]) o(Z(.04, .04, 1.2, 6), st, x, 1.4, z);
   o(Z(.32, .38, .62, 10), ho, -1.6, .31, .5); o(B(.26, .16, .3), st, -1.6, .7, .5); o(B(.8, .17, .3), st, -1.6, .86, .5); const h = o(new THREE.ConeGeometry(.13, .42, 10), st, -2.18, .87, .5); h.rotation.z = Math.PI / 2;
   o(B(1.9, .1, .75), ho, 1.7, .92, -.3, -.3); for (const [x, z] of [[1, .2], [2.4, -.7], [.95, -.35], [2.45, -.05]]) o(B(.1, .9, .1), ho, x, .45, z); o(B(.9, .03, .09), st, 1.7, 1, -.25, .4); o(B(.3, .22, .24), ro, 2.2, 1.08, -.4, .5);
-  const li = new THREE.PointLight(0xff8a3a, 26, 12, 1.8); li.position.set(0, 1.5, .3); g.add(li); g.position.copy(p); g.rotation.y = -.5; scene.add(g);
+  const li = punktlicht(0xff8a3a, 26, 12, 1.8); li.position.set(0, 1.5, .3); g.add(li); g.position.copy(p); g.rotation.y = -.5; scene.add(g);
 }
-function buch(p) { const g = new THREE.Group(), l = new THREE.MeshStandardMaterial({ color: 0x3a2018, roughness: .8 }), s = new THREE.MeshStandardMaterial({ color: 0xb9a98c, roughness: .95 }), b = (w, h, d, m, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; g.add(o); }; b(.62, .05, .84, l, .03); b(.56, .12, .78, s, .11); b(.62, .05, .84, l, .19); const li = new THREE.PointLight(0xffc88a, 9, 7, 1.8); li.position.y = 1; g.add(li); g.position.copy(p); g.rotation.set(.05, .6, .04); scene.add(g); return g; }
+function buch(p) { const g = new THREE.Group(), l = new THREE.MeshStandardMaterial({ color: 0x3a2018, roughness: .8 }), s = new THREE.MeshStandardMaterial({ color: 0xb9a98c, roughness: .95 }), b = (w, h, d, m, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; g.add(o); }; b(.62, .05, .84, l, .03); b(.56, .12, .78, s, .11); b(.62, .05, .84, l, .19); const li = punktlicht(0xffc88a, 9, 7, 1.8); li.position.y = 1; g.add(li); g.position.copy(p); g.rotation.set(.05, .6, .04); scene.add(g); return g; }
 function ende() {
   S.haupt.buch = 1; const m = Math.floor(S.spielzeit / 60), s = String(Math.floor(S.spielzeit % 60)).padStart(2, '0'), geheim = ['nadel', 'kammer'].filter(k => S.funde.has(k)).length, zettel = NOTIZEN.filter(n => S.funde.has(n.id + '-n')).length, uni = Object.keys(UNIKATE).filter(k => S.unikate.has(k)).length, neb = Object.entries(NEBEN).filter(([k, [, n]]) => (S.neben[k] || 0) >= n).length;
   const punkte = geheim * 12 + zettel * 4 + uni * 5 + neb * 4 + Math.max(0, 20 - S.tode * 5), rang = punkte >= 82 ? 'Sternenwächter' : punkte >= 60 ? 'Löwe von Khepri' : punkte >= 36 ? 'Klinge der Wache' : 'Wanderer';
@@ -284,22 +293,22 @@ function regeln(dt) {
   const p = H.pos, z = p.z; H.kampf = G.lebend() > 0; H.wind = z < ORT.kante + 4 && z > ORT.drueben - 4;
   if (S.wellen && !G.lebend()) { S.wt = (S.wt || 0) + dt; if (S.wt > 1.1) { S.wt = 0; if (S.wellen.i < S.wellen.liste.length) naechsteWelle(); else { const d = S.wellen.danach; S.wellen = null; d(); } } }
   if (S.phase === 'markt' && z < ORT.markt[1] + 12) KAP.marktKampf();
-  if (S.phase === 'bruecke') { if (z < ORT.kante + 9 && !S.flugTipp) { S.flugTipp = 1; ton('zug'); hinweis(taste('Abspringen und Leertaste halten: gleiten', 'Abspringen und A halten: gleiten', 'Abspringen und Sprung halten: gleiten'), 6); } if (z < ORT.drueben - 5 && H.boden && p.y > -6) KAP.hof(); }
+  if (S.phase === 'bruecke') { if (z < ORT.kante + 9 && !S.flugTipp) { S.flugTipp = 1; ton('zug'); hinweis(taste('Abspringen und Leertaste halten: gleiten', 'Abspringen und A halten: gleiten', 'Abspringen und [[sprung]] halten: gleiten'), 6); } if (z < ORT.drueben - 5 && H.boden && p.y > -6) KAP.hof(); }
   if (p.y < -13 && !H.tot) { H.hp = Math.max(1, H.hp - 15); p.copy(bei(z > (ORT.kante + ORT.drueben) / 2 || S.phase === 'bruecke' ? ORT.kante + 9 : ORT.drueben - 8)); H.v.set(0, 0, 0); H.hitze = 0; H.ueberhitzt = 0; S.yaw = Math.PI; kInit = false; $('.blende').classList.add('zu'); setTimeout(() => $('.blende').classList.remove('zu'), 260); hinweis('Der Wind trägt nur mit gespreizten Flügeln', 3); }
   let aktion = false; if (S.phase === 'schmiede') { if (z < -262 && !S.tor) KAP.tor(); else if (z < ORT.tor - 6) return KAP.arena(); }
   let tun = S.phase === 'schmiede' && SCHMIEDE.distanceTo(p) < 5 ? ['Feldschmiede', ausbau] : null; if (S.buch && S.buch.position.distanceTo(p) < 3) tun = ['Frachtbuch sichern', () => { scene.remove(S.buch); S.buch = null; ton('lootU'); ende(); }];
   if (!tun && !H.kampf && S.phase !== 'grube') { for (const t of BE.truhen) if (!t.offen && t.pos.distanceTo(p) < 2.6) tun = ['Truhe öffnen', () => BE.oeffne(t)]; for (const d of dinge) if (d.p.distanceTo(p) < 2.2) { if (d.n) tun = ['Aufzeichnung lesen', () => lesen(d)]; else if (d.f) { if (!S.feuer.has(d.f.id)) rast(d); else tun = ['Rasten und speichern', () => rast(d)]; } } }
-  aktion = !!tun; if (aktion !== S.aktion) { S.aktion = aktion; body.classList.toggle('aktion', aktion); } if (tun) { if (I.neu.aktion) return tun[1](); hinweis(`${taste('G', 'Steuerkreuz oben', 'Aktion')}: ${tun[0]}`, .3); }
+  aktion = !!tun; if (aktion !== S.aktion) { S.aktion = aktion; body.classList.toggle('aktion', aktion); } if (tun) { if (I.neu.aktion) return tun[1](); hinweis(`${taste('G', 'Steuerkreuz oben', '[[aktion]]')}: ${tun[0]}`, .3); }
   if (!S.funde.has('nadel-o') && Math.hypot(p.x - NADEL[0], z - NADEL[1]) < 5 && H.boden && p.y > -8) { S.funde.add('nadel-o'); ort('Irians Felsnadel', 'Geheimer Ort entdeckt'); sichere(); }
   // Grenzen: während der Kämpfe bleibt der Kampfplatz geschlossen
   const zu = S.phase === 'marktKampf' || S.phase === 'eintreiber' ? [-30, -84] : S.phase === 'hof' || S.phase === 'kettenwart' ? [-168, -256] : S.phase === 'tor' ? [-246, -279] : S.phase === 'bruecke' || S.phase === 'markt' ? [2, -400] : null; if (zu) { p.z = klemm(p.z, zu[1], zu[0]); } if (S.phase === 'grube') p.z = klemm(p.z, -240, -190); if (['hof', 'marktKampf', 'grube', 'eintreiber', 'kettenwart'].includes(S.phase)) p.x = klemm(p.x, mitte(z) - 26, mitte(z) + 26);
   if (G.boss || S.phase === 'sieg') { bild.copy(p).sub(Am).setY(0); const l = bild.length(), r = ORT.arenaR - 6; if (l > r) { p.x = Am.x + bild.x / l * r; p.z = Am.z + bild.z / l * r; } }
   const g = G.boss; if (S.jackFiel && !H.riese) { S.jackFiel = false; return szeneVerdict(); } if (g && !g.tot && !g.still && !H.riese) { if (g.typ === 'jack' && g.hp < g.hpMax * .4) return szeneVerdict(); if (g.typ === 'verdict' && g.hp < g.hpMax * .38 && H.ahnenFrei < 3) { H.ahnenFrei = 3; H.en = 100; rede('Solaris', 'Ihr wolltet das Erbe sehen.', 3); }
-    if (H.ahnen < H.ahnenFrei && H.en >= 100 && !S.ahnT) { S.ahnT = 1; hinweis(`${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[H.ahnen + 1].name}`, 4); } if (H.en < 100) S.ahnT = 0; }
+    if (H.ahnen < H.ahnenFrei && H.en >= 100 && !S.ahnT) { S.ahnT = 1; hinweis(`${taste('R', 'LB + RB', '[[ahnen]]')}: ${STUFEN[H.ahnen + 1].name}`, 4); } if (H.en < 100) S.ahnT = 0; }
 }
 function anzeigen(dt) {
   sk(UI.hp, H.hp / H.hpMax); sk(UI.hpu, H.hp / H.hpMax); sk(UI.en, H.en / 100); kl(body, 'knapp', H.hp < H.hpMax * .3); AU.setLow?.(H.hp < H.hpMax * .3 && !H.tot && S.lage === 'spiel'); kl(UI.held, 'voll', H.en >= 100); tx(UI.stufe, H.stufe); tx(UI.mat, H.material);
-  tx(UI.ahnen, H.ahnen ? `${STUFEN[H.ahnen].name} ${Math.ceil(H.ahnenZeit)} s` : H.folge ? { muede: 'Erschöpft', schwer: 'Schwere Arme', schwach: 'Geschwächt' }[H.folge] : H.en >= 100 && H.ahnenFrei ? `${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[1].name}` : '');
+  tx(UI.ahnen, H.ahnen ? `${STUFEN[H.ahnen].name} ${Math.ceil(H.ahnenZeit)} s` : H.folge ? { muede: 'Erschöpft', schwer: 'Schwere Arme', schwach: 'Geschwächt' }[H.folge] : H.en >= 100 && H.ahnenFrei ? `${taste('R', 'LB + RB', 'Löwenkopf')}: ${STUFEN[1].name}` : '');
   kl(UI.hitze, 'an', H.hitze > .02); kl(UI.hitze, 'heiss', H.ueberhitzt > 0); sk(UI.hi, H.hitze); UI.slots.forEach(e => kl(e, 'da', H.en >= H.specialKosten())); kl(UI.za, 'an', H.zaehler > 2); if (H.zaehler) tx(UI.zab, H.zaehler); if (H.zaehler >= 30) neben('serie'); kampfAnzeige(); arsenalLauf();
   const zw = G.zwboss; if (zw) { S.fuell = Math.min(1, (S.fuell ?? 1) + dt * .5); const [r, l] = UI.boss.querySelectorAll('i'), u = UI.boss.querySelector('u'); sk(r, zw.haltung / 100); sk(l, zw.hp / zw.hpMax * S.fuell); sk(u, zw.hp / zw.hpMax * S.fuell); tx(UI.boss.lastElementChild, zw.z === 'gebrochen' ? 'Haltung gebrochen. Vollstrecken!' : zw.p2 ? 'In Rage' : ''); }
   const g = G.boss; if (g) { S.fuell = Math.min(1, (S.fuell ?? 1) + dt * .5); const [r, l] = UI.boss.querySelectorAll('i'), u = UI.boss.querySelector('u'); sk(r, g.panzer / g.panzerMax * S.fuell); sk(l, g.hp / g.hpMax * S.fuell); sk(u, g.hp / g.hpMax * S.fuell); tx(UI.boss.lastElementChild, g.z === 'taumel' ? 'Taumelt' : g.z === 'schlag' && !g.getan ? 'Greift an' : g.panzer > 0 ? 'Gepanzert' : ''); }
@@ -317,7 +326,7 @@ function tick(dt, t) {
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
   if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
   H.fern.finde(t, spielbar); BE.update(d, t, spielbar && !H.tot); tiere.userData.zeit.value = t; I.neigung = S.pitch; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
-  fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus);
+  fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus); lichter(fokus);
 }
 if (Q.has('cam')) { const a = Q.get('cam').split(',').map(Number); lage('foto'); const alt = kamera; window.__cam = a; }
 const frame = t => { const dt = Math.min(.05, Math.max(.001, t - letzte)); letzte = t; groesse(); tick(dt, t); if (window.__cam) { const a = window.__cam; camera.position.set(a[0], a[1] + (Q.has('abs') ? 0 : hoehe(a[0], a[2])), a[2]); camera.lookAt(a[3], a[4], a[5]); if (a[6]) { camera.fov = a[6]; camera.updateProjectionMatrix(); } } fx.render(t); };
@@ -326,7 +335,7 @@ let gb = 0, gh = 0; function groesse() { const b = innerWidth, h = innerHeight; 
 const vollbild = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* iPhone: nur Drehen von Hand */ } };
 $('.skip').addEventListener('click', () => { const Z = S.szene; if (!Z) return; for (let i = Z.i + 1; i < Z.s.length; i++) if (S.phase !== 'vor') Z.s[i][5]?.(); S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); });
 $('#gl').addEventListener('touchstart', () => { if (S.szene && S.szene.t > .5) S.szene.t = 99; }, { passive: true });
-document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') $('.steuerung').toggleAttribute('hidden'); if (['start', 'weiter', 'grube', 'schnell'].includes(m)) beginne(m); });
+document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') touchTafel(), $('.steuerung').toggleAttribute('hidden'); if (['start', 'weiter', 'grube', 'schnell'].includes(m)) beginne(m); });
 function beginne(m) {
   if (S.beginnt) return; S.beginnt = true; const d = stand(); if (d) { if (m === 'start') { if (d.runde > 0 || !d.phase) ladeStand({ ...d, haupt: {}, neben: {}, funde: [], feuer: [], unikate: [], tor: 0, ahnenFrei: 0, druck: 3, spielzeit: 0, tode: 0, besiegt: 0 }); else S.rekord = d.rekord || 0; } else ladeStand(d); }
   $('.blende').classList.add('zu'); if (I.art === 'touch') vollbild();
@@ -336,7 +345,15 @@ function beginne(m) {
     $('.blende').classList.remove('zu'); }, 620);
 }
 { const q = lies(SCHNELL); $('[data-menue=schnell]').hidden = !q?.ort; const d = stand(); $('[data-menue=weiter]').hidden = !(d?.phase && d.ort); if (d?.rekord) $('[data-menue=grube]').textContent = `Kampfgrube, Rekord Welle ${d.rekord}`; if (d?.runde) $('[data-menue=start]').textContent = `Runde ${d.runde + 1} starten`; }
-if (!Q.has('cam')) titelBild(); arsenalZeigen();
+/** Im Ladebildschirm alles einmal zeichnen, was später auftaucht: sonst baut die Grafikkarte Shader mitten im Kampf und das Bild friert ein */
+function aufwaermen() {
+  const p = H.pos.clone(); p.z -= 6; for (const typ of Object.keys(TYPEN)) G.legion(p.x, p.z, { typ }); for (const a of ['jack', 'verdict']) G.mech(a, p.x, p.z - 9, 1, 1);
+  const q = p.clone().setY(p.y + 1), r = V(1, .2, 0); FX.schnitt(q, r, 1); FX.welle(q, 3, .3); FX.welle(q, 3, .3, 0xffc080, true); FX.warnung(q, 3, .3); FX.funken(q, 5, null, 3); FX.asche(q, 5); FX.staub(q, 3, 1); FX.truemmer(q, 3); FX.licht(q);
+  const alt = [], an = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { if (o.frustumCulled) { o.frustumCulled = false; alt.push(o); } if (!o.visible) { o.visible = true; an.push(o); } } });
+  camera.position.copy(H.pos).add(V(0, 2, 4)); camera.lookAt(p); sun.target.position.copy(p); sun.position.copy(p).add(SONNE); lichter(p); fx.render(0);
+  alt.forEach(o => { o.frustumCulled = true; }); an.forEach(o => { o.visible = false; }); G.leeren(); G.boss = G.zwboss = null; for (let i = 0; i < 40; i++) { FX.update(.05); FX.echt(.05, camera); } FX.ruck = FX.halt = FX.lupe = 0;
+}
+aufwaermen(); if (!Q.has('cam')) titelBild(); arsenalZeigen();
 let fz2; BE.beiFund = (it, neu) => { const e = $('.fund'); e.className = `fund an rang${it.rang}`; e.innerHTML = `<i>${RANG[it.rang]}, ${PLATZ[it.platz]}</i><b>${it.name}</b><span>${it.text}</span><em>${neu ? 'Angelegt' : `Im Arsenal anlegen (${taste('T', 'Ansicht-Taste', 'Pause')})`}</em>`; clearTimeout(fz2); fz2 = setTimeout(() => e.classList.remove('an'), 5200); sichere(); };
 H.beiGeist = () => neben('geist'); H.beiParade = () => neben('parade');
 // Controller in Menüs: Stick und Steuerkreuz wählen, A bestätigt, B geht zurück, LB und RB wechseln die Reiter

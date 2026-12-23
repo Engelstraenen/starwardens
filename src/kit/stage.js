@@ -47,8 +47,10 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   composer.addPass(new OutputPass());
   // nächste Lichter für die Lichthöfe im Dunst; neue Lichter: fx.refresh()
   let lamps = [], level = 0, last = 0, acc = 0, n = 0; const p = new THREE.Vector3(), f = new THREE.Vector3(), proxy = [];
-  const refresh = () => { lamps = []; scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
-  const setLevel = v => { level = v; if (v === 1) { renderer.setPixelRatio(Math.min(1, renderer.getPixelRatio())); composer.setPixelRatio(renderer.getPixelRatio()); refl && refl.setScale(.25); } if (v === 2) { atmos.enabled = false; if (refl) refl.enabled = false; } if (v === 3) { bl.enabled = false; sun.castShadow = false; } };
+  const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
+  const grund = renderer.getPixelRatio(), dichte = v => { renderer.setPixelRatio(v); composer.setPixelRatio(v); };
+  // Schatten nie ganz abschalten: das würde alle Shader neu bauen und das Spiel anhalten. Stattdessen seltener zeichnen
+  let takt = 1, bildNr = 0; const setLevel = v => { level = v; if (v === 1) { dichte(Math.min(1, grund)); refl && refl.setScale(.25); } if (v === 2) { takt = 2; bl.enabled = false; } if (v === 3) { atmos.enabled = false; if (refl) refl.enabled = false; dichte(Math.min(.8, grund)); } if (v === 4) { takt = 4; dichte(Math.min(.62, grund)); } };
   return {
     composer, atmos, bloom: bl, reflection: refl, sun, refresh, setLevel, get level() { return level; },
     setSize(w, h) { renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
@@ -56,8 +58,8 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
     render(t = performance.now() / 1000) {
       WIND.time.value = t; f.copy(focus ? (focus.isVector3 ? focus : focus.position) : camera.position);
       for (const q of proxy) { q.l.getWorldPosition(q.position); q.d = q.position.distanceToSquared(f); } proxy.sort((a, b) => a.d - b.d); atmos.setLights(proxy);
-      if (refl) refl.update(); composer.render();
-      if (adaptive) { const now = performance.now(); if (last && now - last < 1000) { acc += now - last; if (++n >= 90) { if (acc / n > 30 && level < 3) setLevel(level + 1); acc = n = 0; } } last = now; }
+      if (refl) refl.update(); if (takt > 1) { sun.shadow.autoUpdate = false; if (bildNr++ % takt === 0) sun.shadow.needsUpdate = true; } composer.render();
+      if (adaptive) { const now = performance.now(); if (last && now - last < 400) { acc += now - last; if (++n >= 20 && acc > 1200) { if (acc / n > 24 && level < 4) setLevel(level + (acc / n > 50 && level < 3 ? 2 : 1)); acc = n = 0; } } last = now; }
     }
   };
 }

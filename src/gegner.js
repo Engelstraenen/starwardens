@@ -1,5 +1,6 @@
 // Nulllegion (Kampfautomaten), Gallows Jack und Iron Verdict nach Serienbibel V27.
 import * as THREE from 'three';
+import { punktlicht } from './licht.js';
 import { baueFigur } from './figur.js';
 import { MOVES, applyMove, moveWeight } from './schwung.js';
 import { hoehe } from './welt.js';
@@ -108,7 +109,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     hp *= G.haerte || 1; panzer *= G.haerte || 1;
     const F = baueFigur(art, { detail: true, stoff: { roughness: .68, metalness: .3 } }); scene.add(F.root);
     const g = { art: 'mech', typ: art, name: art === 'jack' ? 'GALLOWS JACK' : 'IRON VERDICT', F, pos: F.root.position, v: V(), blick: 0, r: art === 'jack' ? 4.2 : 6, hp, hpMax: hp, panzer, panzerMax: panzer, z: 'warte', t: 0, warte: 1.5, tot: false, hoehe: F.hoehe, schrittT: 0, nr: 0, brueche: 0 }; g.pos.set(x, hoehe(x, zz), zz);
-    const au = new THREE.PointLight(0xff2a18, 16, 11, 1.8); au.position.set(0, art === 'jack' ? .02 * F.hoehe : -.1 * F.hoehe, .12 * F.hoehe); F.G[art === 'jack' ? 'head' : 'spine003'].add(au); g.auge = au; G.boss = g; L.push(g); return g;
+    const au = punktlicht(0xff2a18, 16, 11, 1.8); au.position.set(0, art === 'jack' ? .02 * F.hoehe : -.1 * F.hoehe, .12 * F.hoehe); F.G[art === 'jack' ? 'head' : 'spine003'].add(au); g.auge = au; G.boss = g; L.push(g); return g;
   };
   function mech(g, dt, spieler) {
     const F = g.F, H = F.hoehe; if (held.riese?.g !== g) g.t += dt; else g.t = Math.min(g.t, 4.5); z.copy(spieler).sub(g.pos); z.y = 0; const d = z.length(), a = Math.atan2(z.x, z.z); let tempo = 0, wend = g.typ === 'jack' ? 1 : .5, haltung = null;

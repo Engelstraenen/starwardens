@@ -1,5 +1,6 @@
 // KHEPRI – nach Serienbibel V27, Tafel Welten I (image114) und Schienengleiter (image93)
 import * as THREE from 'three';
+import { punktlicht } from './licht.js';
 import { noise3, fbm3, seeded, noiseTex, rockGeo, particleField } from './kit/realism.js';
 import { patina, stoff, khepriBoden } from './stoff.js';
 import { Bau } from './bau.js';
@@ -160,19 +161,19 @@ export function baueWelt(scene) {
   scene.add(b.fertig());
 
   // Felsbrocken
-  const fg = rockGeo(5), felsen = new THREE.InstancedMesh(fg, boden, 420), D = new THREE.Object3D(); felsen.castShadow = felsen.receiveShadow = true; felsen.userData.noEnhance = true; let n = 0;
-  for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(hoehe(x + 1.5, z) - hoehe(x - 1.5, z)) + abs(hoehe(x, z + 1.5) - hoehe(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); felsen.setMatrixAt(n++, D.matrix); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
-  felsen.count = n; scene.add(felsen);
+  const fg = [rockGeo(4), rockGeo(2)], felder = {}, D = new THREE.Object3D(); let n = 0;
+  for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(hoehe(x + 1.5, z) - hoehe(x - 1.5, z)) + abs(hoehe(x, z + 1.5) - hoehe(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); n++; const fk = `${Math.floor(-z / 70)}${gr > 1 ? 'a' : 'b'}`; (felder[fk] ||= []).push(D.matrix.clone()); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
+  for (const k in felder) { const m = new THREE.InstancedMesh(fg[k.endsWith('a') ? 0 : 1], boden, felder[k].length); felder[k].forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = k.endsWith('a'); m.receiveShadow = true; m.userData.noEnhance = true; scene.add(m); }
 
   // Bruchwand vor der Kammer: geschichtete Platten, dahinter Dunkel
-  { const [bx, bz] = KAMMER.wand, G = new THREE.Group(), geo = rockGeo(9), RB = seeded(77), q = (a, b) => a + RB() * (b - a); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(geo, boden); o.position.set(bx + q(-1, 1), hoehe(bx, bz) + q(0, 4.6), bz + q(-3.4, 3.4)); o.rotation.set(q(0, 6), q(0, 6), q(0, 6)); o.scale.set(q(.8, 1.4), q(.7, 1.3), q(.9, 1.7)); o.castShadow = o.receiveShadow = true; o.userData.noEnhance = true; G.add(o); } scene.add(G); const bl = [bx, bz, 3.6]; W.bruch = { p: new THREE.Vector3(bx, hoehe(bx, bz), bz), kraft: 3, zu: true, G, bl }; W.blocker.push(bl); }
+  { const [bx, bz] = KAMMER.wand, G = new THREE.Group(), geo = rockGeo(5), RB = seeded(77), q = (a, b) => a + RB() * (b - a); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(geo, boden); o.position.set(bx + q(-1, 1), hoehe(bx, bz) + q(0, 4.6), bz + q(-3.4, 3.4)); o.rotation.set(q(0, 6), q(0, 6), q(0, 6)); o.scale.set(q(.8, 1.4), q(.7, 1.3), q(.9, 1.7)); o.castShadow = o.receiveShadow = true; o.userData.noEnhance = true; G.add(o); } scene.add(G); const bl = [bx, bz, 3.6]; W.bruch = { p: new THREE.Vector3(bx, hoehe(bx, bz), bz), kraft: 3, zu: true, G, bl }; W.blocker.push(bl); }
   W.brichAuf = () => { const B = W.bruch; if (!B.zu) return; B.zu = false; scene.remove(B.G); W.blocker.splice(W.blocker.indexOf(B.bl), 1); };
   { const [x, z] = NADEL, y = hoehe(x, z); W.lichter.push(new THREE.Vector3(x + 1.5, y + 1.6, z), new THREE.Vector3(KAMMER.x1, hoehe(KAMMER.x1, KAMMER.z) + 2.4, KAMMER.z)); }
   W.zug = zug(); W.zug.rotation.y = PI / 2; W.zug.position.set(-200, W.gleisY, W.gleisZ); scene.add(W.zug);
   // Staubschwaden
   for (const [x, y, z, sx, sz] of [[0, 0, -30, 26, 20], [0, 0, -80, 20, 20], [0, -26, -138, 60, 14], [0, 0, -210, 34, 34], [0, 0, -350, 50, 50]]) { const p = particleField({ pos: [x, y + .6, z], n: 46, spread: [sx, .8, sz], rise: 2.6, out: 7, size: 13, life: 15, color: 0x9c8d7e, alpha: y < -5 ? .14 : .05 }); scene.add(p); }
   // Lampenlicht: nur wenige echte Lichter, sie springen zu den nächsten Laternen
-  W.lampen = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xffa552, 0, 15, 1.7); scene.add(l); return l; });
+  W.lampen = Array.from({ length: 5 }, () => { const l = punktlicht(0xffa552, 0, 15, 1.7); scene.add(l); return l; });
   W.update = (dt, t, f) => {
     W.t += dt; W.himmel.material.uniforms.t.value = t; W.zug.position.x = ((W.t * 17 + 60) % 620) - 270;
     if (!(W.lt > t)) { W.lt = t + .4; W.lichter.sort((a, b) => a.distanceToSquared(f) - b.distanceToSquared(f)); W.lampen.forEach((l, i) => { const p = W.lichter[i]; p && l.position.copy(p); }); }

@@ -1,5 +1,6 @@
 // Eidbrecher (Tafel „Drei Formen“), Klingenflügel (Tafel „Wings deployed“) und Schweif.
 import * as THREE from 'three';
+import { punktlicht } from './licht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patina, stoff } from './stoff.js';
 import { noiseTex } from './kit/realism.js';
@@ -39,7 +40,7 @@ export function baueSchwert() {
     const k = kern(FARBE[n]); KM.push(k); const m = new THREE.Mesh(blende(L + .06, n === 3 ? .2 : .13, .15), k); m.renderOrder = 7; g.add(m); g.userData.L = L + .2;
     if (n === 3) { const s = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.02).scale(2.4, 1, .45), dunkel, 26); s.frustumCulled = false; g.add(s); g.userData.splitter = s; } return g; }
   const f2 = form(1), f2b = form(2), f3 = form(3), formen = [f1, f2, f2b, f3]; formen.forEach((f, i) => { f.visible = !i; gruppe.add(f); }); spitze.position.x = 1.08; fuss.position.x = .3; gruppe.add(spitze, fuss);
-  const licht = new THREE.PointLight(0xffffff, 0, 6, 1.8); licht.position.x = .8; gruppe.add(licht); let st = 0; const O = new THREE.Object3D();
+  const licht = punktlicht(0xffffff, 0, 6, 1.8); licht.position.x = .8; gruppe.add(licht); let st = 0; const O = new THREE.Object3D();
   return { gruppe, spitze, fuss, stufe(s) { st = s; formen.forEach((f, i) => { f.visible = i === s; }); spitze.position.x = s ? formen[s].userData.L + .1 : 1.08; licht.intensity = s ? 9 + s * 4 : 0; if (s) licht.color.set(FARBE[s]); splitter.material.emissive.set(s === 3 ? 0xcbb8ff : 0xffa04a); },
     update(t) { for (const k of KM) k.uniforms.t.value = t % 60; if (st) licht.intensity = (9 + st * 4) * (.85 + Math.sin(t * 23) * .1 + Math.sin(t * 7.3) * .08); if (st === 3) { const s = f3.userData.splitter; for (let i = 0; i < 26; i++) { const u = i / 26, a = i * 2.4 + t * (.5 + u); O.position.set(.2 + u * 1.25, Math.cos(a) * (.15 + (i % 5) * .02), Math.sin(a) * (.12 + (i % 4) * .02)); O.rotation.set(a, 0, Math.sin(a) * .3); O.scale.setScalar(.6 + (i % 3) * .35); O.updateMatrix(); s.setMatrixAt(i, O.matrix); } s.instanceMatrix.needsUpdate = true; } } };
 }

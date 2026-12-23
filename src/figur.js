@@ -95,7 +95,9 @@ export function baueFigur(name, o = {}) {
     if (F.akt === a && !neu) return a;
     a.reset(); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = einmal; a.fadeIn(fade).play(); if (F.akt && F.akt !== a) F.akt.fadeOut(fade); F.akt = a; return a;
   };
-  F.update = dt => mixer.update(dt * F.tempo);
+  // Der Mixer schreibt einen Knochen nur, wenn sich sein Wert ändert. Zusatzbewegungen (aufrichten, zielen) würden sich sonst Bild für Bild aufaddieren
+  const rein = []; rig.traverse(b => { if (b.isBone) rein.push([b, b.quaternion.clone(), b.position.clone()]); });
+  F.update = dt => { for (const [b, q, p] of rein) { b.quaternion.copy(q); b.position.copy(p); } mixer.update(dt * F.tempo); for (const [b, q, p] of rein) { q.copy(b.quaternion); p.copy(b.position); } };
   /** Drehungen vom Mannequin übernehmen (nach allen Zusatzbewegungen aufrufen) */
   F.folge = () => {
     root.updateMatrixWorld(true); root.getWorldQuaternion(q2).invert();

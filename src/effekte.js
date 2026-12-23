@@ -1,5 +1,6 @@
 // Effekte nach Bibel: Funken, Staub, Druckwelle, Trümmer. Energie nur, wenn eine Farbe übergeben wird (Ahnenstufen).
 import * as THREE from 'three';
+import { punktlicht } from './licht.js';
 import { energyFrag, noiseTex, WUCHT } from './kit/realism.js';
 import { hoehe } from './welt.js';
 const R = (a, b) => a + Math.random() * (b - a), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
@@ -27,7 +28,7 @@ export function effekte(scene) {
   const wg = new THREE.CircleGeometry(1, 48); wg.rotateX(-Math.PI / 2); const warn = [];
   FX.warnung = (pos, r, d) => { const m = new THREE.Mesh(wg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { u: { value: 0 } }, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;uniform float u;void main(){float r=length(p);float rand=smoothstep(.05,.0,abs(r-.97));float f=step(r,u)*.22;float a=(rand*.75+f)*step(r,1.);gl_FragColor=vec4(vec3(.62,.16,.08),a);}' })); m.position.copy(pos); m.position.y += .1; m.scale.setScalar(r); scene.add(m); warn.push({ m, t: 0, d }); return m; };
   // Licht-Vorrat (feste Anzahl, damit nichts neu übersetzt wird)
-  const li = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 14, 1.8); scene.add(l); return { l, t: 0, d: 1, i: 0 }; }); let ln = 0;
+  const li = Array.from({ length: 3 }, () => { const l = punktlicht(0xffffff, 0, 14, 1.8); scene.add(l); return { l, t: 0, d: 1, i: 0 }; }); let ln = 0;
   FX.licht = (pos, farbe = 0xffb060, i = 30, d = .16) => { const o = li[ln = (ln + 1) % li.length]; o.l.position.copy(pos); o.l.color.set(farbe); o.i = i; o.t = o.d = d; };
   // Klingenspur: Stahl = nur ein Hauch verwischter Luft, Ahnenstufe = Energie in Stufenfarbe
   FX.spur = (maxN = 16) => {
