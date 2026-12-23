@@ -8,6 +8,7 @@ import { effekte } from './effekte.js';
 import { baueHeld, STUFEN, SPECIALS, TECHNIK, LADEN } from './held.js';
 import { baueSchwert, baueFluegel } from './solaris_teile.js';
 import { baueGegner } from './gegner.js';
+import { KUNST, PASSIV, WAFFEN } from './arsenal.js';
 import { AU, sfx } from './ton.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), body = document.body, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), powerPreference: 'high-performance' }), handy = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 1.25 : 1.5)); renderer.setSize(innerWidth, innerHeight);
@@ -47,7 +48,7 @@ function beuteUpdate(dt) { for (let i = S.beute.length - 1; i >= 0; i--) { const
 G.beiTod = g => { S.besiegt++; if (g.art === 'legion') { H.gibXp(g.schwer ? 45 : 22); H.gibEnergie(8); beute(g.pos, g.schwer ? 4 : 2, Math.random() < .28 ? 1 : 0); } else if (g.typ === 'verdict') szeneSieg(); };
 G.beiBruch = g => { hinweis('Panzer gebrochen. Jetzt angreifen!', 3); };
 G.beiWarnung = x => { S.warnT = x.warn; };
-H.beiStufe = n => hinweis(`Stufe ${n}. Zwei Lernpunkte für neue Techniken (${taste('T', 'Ansicht-Taste', 'Pause')})`, 4);
+H.beiStufe = n => hinweis(`Stufe ${n}. Drei Lernpunkte für dein Arsenal (${taste('T', 'Ansicht-Taste', 'Pause')})`, 4);
 H.beiHitze = () => hinweis('Rechter Flügel überhitzt', 2); H.beiLeer = () => hinweis('Dafür braucht Solaris 50 Energie', 1.6);
 H.beiAhnen = (s, folge) => { if (s) ort(STUFEN[s].name, ['', 'Kleiner Kraftanteil', 'Halbe Kraft', 'Höchstens 12 Sekunden'][s]); if (folge) hinweis({ muede: 'Die Kraft weicht. Solaris ist erschöpft.', schwer: 'Arme schwer, Hiebe ungenau.', schwach: 'Alles verbraucht. Solaris ist geschwächt.' }[folge]); };
 H.beiTod = () => { S.tode++; setTimeout(() => tafel('Solaris fällt', 'Khepri braucht dich. Steh auf.', [['Weiter am letzten Lager', () => zurueck()]]), 1900); };
@@ -55,7 +56,7 @@ H.beiTod = () => { S.tode++; setTimeout(() => tafel('Solaris fällt', 'Khepri br
 // ---------- Kampfanzeige: Warnzeichen, Haltung, Kombofolge, Ladebalken ----------
 const feinde = Array.from({ length: 8 }, () => { const e = document.createElement('div'); e.className = 'feind'; e.innerHTML = '<i></i><b><u></u></b><b class="ha"><u></u></b>'; $('.zahlen').after(e); return e; });
 const spurE = $('.folge'), ladeE = $('.ladung'), ladeT = ladeE.querySelectorAll('i'), ladeU = ladeE.querySelector('span');
-const zeichen = k => k === 'D' ? '<i class="d"></i>' : `<i class="${k === 'L' ? 'l' : 's'}"></i>`;
+const zeichen = k => 'DPC'.includes(k) ? `<i class="${k.toLowerCase()}"></i>` : `<i class="${k === 'L' ? 'l' : 's'}"></i>`;
 H.beiMeldung = (p, t) => { for (const x of zahlen) if (x.e.className === 'wort') { x.t = 9; x.e.style.opacity = 0; } const o = zahlen[zi = (zi + 1) % zahlen.length]; o.e.textContent = t; o.e.className = 'wort'; o.t = -.35; o.p.copy(p); o.x = -30; };
 H.beiTechnik = T => { spurE.classList.add('treffer'); clearTimeout(S.trefferT); S.trefferT = setTimeout(() => spurE.classList.remove('treffer'), 420); if (T.preis) neben('technik'); };
 H.beiVoll = g => { S.nah = g.art === 'mech' ? 0 : 1.15; neben('voll'); };
@@ -74,14 +75,40 @@ const NEBEN = { parade: ['Fünf Angriffe parieren', 5], geist: ['Dreimal im letz
 S.haupt = {}; S.neben = {};
 function neben(n) { const [t, soll] = NEBEN[n], v = S.neben[n] || 0; if (v >= soll) return; S.neben[n] = v + 1; if (v + 1 === soll) { H.punkte++; ton('level'); hinweis(`Nebenziel geschafft: ${t}. +1 Lernpunkt`, 3.6); } }
 
-// ---------- Techniken ----------
+// ---------- Arsenal: Techniken, Kampfkünste, Waffen ----------
+let reiter = 'technik';
+const el = (tag, kls, html) => { const e = document.createElement(tag); if (kls) e.className = kls; if (html != null) e.innerHTML = html; return e; };
 function technikTafel(zurueckZu = weiter) {
-  lage('tafel'); const T = $('.techniken'); T.hidden = false; const mal = () => {
-    T.querySelector('.punkte').textContent = `${H.punkte} ${H.punkte === 1 ? 'Lernpunkt' : 'Lernpunkte'}`;
-    T.querySelector('ul').replaceChildren(...TECHNIK.map(t => { const li = document.createElement('li'), hat = H.kann.has(t.id); li.className = hat ? 'hat' : H.punkte >= t.preis ? 'geht' : ''; li.innerHTML = `<span class="kette">${[...t.f].map(zeichen).join('')}</span><div><b>${t.name}</b><small>${t.text}</small></div>`; if (hat) { const e = document.createElement('em'); e.textContent = 'Gelernt'; li.append(e); } else { const b = document.createElement('button'); b.textContent = `Lernen (${t.preis})`; b.disabled = H.punkte < t.preis; b.onclick = () => { if (H.lerne(t.id)) { ton('equipW'); mal(); } }; li.append(b); } return li; }));
-  }; mal(); T.querySelector('.zu').onclick = () => { T.hidden = true; zurueckZu(); };
+  lage('tafel'); const T = $('.techniken'); T.hidden = false; const liste = T.querySelector('ul'), leg = T.querySelector('.legende');
+  const knopf = (t, f, aus) => { const b = el('button', '', t); b.disabled = !!aus; b.onclick = () => { f(); mal(); }; return b; };
+  const zeile = (links, name, text, rechts, kls) => { const li = el('li', kls); li.append(el('span', 'kette', links), el('div', '', `<b>${name}</b><small>${text}</small>`)); const x = el('div', 'tun'); x.append(...rechts); li.append(x); return li; };
+  const mal = () => {
+    T.querySelector('.punkte').textContent = `${H.punkte} ${H.punkte === 1 ? 'Lernpunkt' : 'Lernpunkte'}`; T.querySelectorAll('[data-reiter]').forEach(b => b.setAttribute('aria-pressed', b.dataset.reiter === reiter)); T.dataset.reiter = reiter;
+    if (reiter === 'technik') { leg.innerHTML = '<i class="l"></i> leicht <i class="s"></i> schwer <i class="c"></i> geladen <i class="d"></i> nach Ausweichen <i class="p"></i> nach Parade';
+      liste.replaceChildren(...TECHNIK.map(t => { const hat = H.kann.has(t.id); return zeile([...t.f].map(zeichen).join(''), t.name, (t.luft ? 'In der Luft. ' : '') + t.text, [hat ? el('em', '', 'Gelernt') : knopf(`Lernen (${t.preis})`, () => H.lerne(t.id) && ton('equipW'), H.punkte < t.preis)], hat ? 'hat' : H.punkte >= t.preis ? 'geht' : ''); })); }
+    if (reiter === 'kunst') { const n = i => H.kuenste.name(H.kunst[i])?.name || 'leer'; leg.textContent = `${taste('X', 'LB + X', 'Taste 1')}: ${n(0)}. ${taste('C', 'LB + Y', 'Taste 2')}: ${n(1)}. Zwei aktive oder eine aktive und eine passive, nie zwei passive.`;
+      const z = k => { const hat = H.kunstKann.has(k.id), wo = H.kunst.indexOf(k.id), an = i => { const o = H.kuenste.name(H.kunst[1 - i]); return k.passiv && o?.passiv && o.id !== k.id; }; return zeile(k.passiv ? 'Passiv' : `${k.pause} s`, k.name, k.text, hat ? [0, 1].map(i => { const b = knopf(i ? taste('C', 'Y', '2') : taste('X', 'X', '1'), () => { if (H.kuenste.lege(i, k.id) === 'ok') { ton('equip'); arsenalZeigen(); } }, an(i)); if (wo === i) b.className = 'liegt'; b.setAttribute('aria-label', `${k.name} auf Taste ${i + 1}`); return b; }) : [knopf(`Lernen (${k.preis})`, () => { if (H.lerneKunst(k.id)) { ton('equipW'); if (!H.kunst[1]) H.kuenste.lege(1, k.id); arsenalZeigen(); } }, H.punkte < k.preis)], hat ? 'hat' : H.punkte >= k.preis ? 'geht' : ''); };
+      liste.replaceChildren(...KUNST.map(z), ...PASSIV.map(z)); }
+    if (reiter === 'waffe') { leg.textContent = `${H.waffen.length} von ${WAFFEN.length} gefunden. ${taste('V schießt, B wechselt', 'LT schießt, Steuerkreuz wechselt', '„Schuss“ feuert, „Waffe“ wechselt')}. Nahkampftreffer füllen die Munition.`;
+      liste.replaceChildren(...WAFFEN.map(w => { const i = H.waffen.indexOf(w.id); return i < 0 ? zeile('', 'Noch nicht gefunden', w.id === 'schwarm' ? 'Gallows Jack trägt sie bei sich' : 'Liegt irgendwo in Khepri auf einer Kiste', [], '') : zeile(`${Math.floor(100 / w.kosten)} Schuss`, w.name, w.text, [i === H.waffeNr ? el('em', '', 'In der Hand') : knopf('Nehmen', () => { H.waffeNr = i; ton('equip'); })], 'hat'); })); }
+  };
+  T.querySelectorAll('[data-reiter]').forEach(b => { b.onclick = () => { reiter = b.dataset.reiter; T.scrollTop = 0; mal(); }; }); mal(); T.querySelector('.zu').onclick = () => { T.hidden = true; sichere(); zurueckZu(); };
 }
-const pause = () => { tafel('Pause', '', [['Weiter', weiter], ['Techniken', () => technikTafel(pause), H.punkte ? `${H.punkte} Lernpunkte frei` : 'Kombos ansehen'], ['Ton umschalten', () => { AU.toggle(); weiter(); }], ['Zum letzten Lager', () => zurueck()]]); const l = document.createElement('ul'); l.className = 'ziele'; l.innerHTML = HAUPT.map(([k, t]) => `<li class="${S.haupt[k] ? 'ok' : ''}">${t}</li>`).join('') + Object.entries(NEBEN).map(([k, [t, n]]) => `<li class="neben ${(S.neben[k] || 0) >= n ? 'ok' : ''}">${t} <span>${Math.min(n, S.neben[k] || 0)}/${n}</span></li>`).join(''); $('.tafel p').replaceChildren(l); };
+const kunstE = [...document.querySelectorAll('[data-kunst]')], waffeE = $('.waffe');
+function arsenalZeigen() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), t = document.querySelector(`[data-taste=kunst${i + 1}]`); tx(kunstE[i].children[1], k ? k.name : 'leer'); kunstE[i].classList.toggle('passiv', !!k?.passiv); t.textContent = k ? k.kurz || 'Passiv' : '–'; t.classList.toggle('passiv', !k || !!k.passiv); }); }
+function arsenalLauf() { H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), p = k && !k.passiv ? klemm((H.kunstPause[id] || 0) / k.pause, 0, 1) : 0, t = document.querySelector(`[data-taste=kunst${i + 1}]`); kl(kunstE[i], 'da', !!k && p <= 0); const v = `${Math.round(p * 100)}%`; if (t._p !== v) { t._p = v; t.style.setProperty('--p', v); kunstE[i].style.setProperty('--p', v); } }); const w = H.fern.waffe(); kl(body, 'bewaffnet', !!w); if (w) { tx(waffeE.children[1], w.kurz); sk(waffeE.querySelector('u'), H.mun / 100); kl(waffeE, 'leer', H.mun < w.kosten); } }
+H.beiWaffe = w => { ort(w.name, w.text); hinweis(H.waffen.length === 1 ? `${taste('V', 'LT', 'Schuss')} schießt. Nahkampftreffer füllen die Munition.` : `${taste('B', 'Steuerkreuz', '„Waffe“')} wechselt die Waffe`, 5); sichere(); };
+H.beiLeerMun = () => hinweis('Leer. Nahkampftreffer füllen die Munition.', 1.4); H.beiKunst = k => H.beiMeldung(bild2.copy(H.pos).setY(H.pos.y + 2.5), k.name);
+/** Waffenkisten, die noch nicht gefunden sind */
+function kisten() { H.fern.raeumen(); for (const w of WAFFEN) if (w.z != null && !H.waffen.includes(w.id)) { const x = mitte(w.z) + w.dx, p = V(x, 0, w.z); W.stoss(p, .8); p.y = hoehe(p.x, p.z); H.fern.lege(w, p); } }
+
+// ---------- Spielstand ----------
+const LAGER = 'starwardens-khepri';
+function sichere() { try { localStorage.setItem(LAGER, JSON.stringify({ stufe: H.stufe, xp: H.xp, hpMax: H.hpMax, klinge: H.klinge, material: H.material, punkte: H.punkte, kann: [...H.kann], kunstKann: [...H.kunstKann], kunst: H.kunst, waffen: H.waffen, slots: H.slots, haupt: S.haupt, neben: S.neben, runde: S.runde || 0, ahnenFrei: H.ahnenFrei, druck: G.druck || 3, rekord: S.rekord || 0, phase: S.punkt?.phase, ort: S.punkt && [S.punkt.p.x, S.punkt.p.y, S.punkt.p.z] })); } catch { /* privater Modus */ } }
+const stand = () => { try { return JSON.parse(localStorage.getItem(LAGER)); } catch { return null; } };
+function ladeStand(d) { Object.assign(H, { stufe: d.stufe, xp: d.xp, hpMax: d.hpMax, hp: d.hpMax, klinge: d.klinge, material: d.material, punkte: d.punkte, kann: new Set(d.kann), kunstKann: new Set(d.kunstKann), kunst: d.kunst, waffen: d.waffen, slots: d.slots, ahnenFrei: d.ahnenFrei }); Object.assign(S, { haupt: d.haupt, neben: d.neben, runde: d.runde, rekord: d.rekord }); G.druck = d.druck; slotsZeigen(); arsenalZeigen(); }
+
+const pause = () => { tafel('Pause', '', [['Weiter', weiter], ['Arsenal', () => technikTafel(pause), H.punkte ? `${H.punkte} Lernpunkte frei` : 'Techniken, Künste, Waffen'], ['Ton umschalten', () => { AU.toggle(); weiter(); }], ['Zum letzten Lager', () => zurueck()], ['Hauptmenü', () => { sichere(); location.reload(); }]]); if (S.phase === 'grube') return; const l = document.createElement('ul'); l.className = 'ziele'; l.innerHTML = HAUPT.map(([k, t]) => `<li class="${S.haupt[k] ? 'ok' : ''}">${t}</li>`).join('') + Object.entries(NEBEN).map(([k, [t, n]]) => `<li class="neben ${(S.neben[k] || 0) >= n ? 'ok' : ''}">${t} <span>${Math.min(n, S.neben[k] || 0)}/${n}</span></li>`).join(''); $('.tafel p').replaceChildren(l); };
 
 // ---------- Tafel (Pause, Ausbau, Ende) ----------
 function tafel(t, text, wahl) { lage('tafel'); const T = $('.tafel'); T.hidden = false; T.children[0].textContent = t; T.children[1].textContent = text; const w = $('.wahl'); w.replaceChildren(...wahl.map(([n, f, klein, aus]) => { const b = document.createElement('button'); b.textContent = n; if (klein) { const s = document.createElement('small'); s.textContent = klein; b.append(s); } b.disabled = !!aus; b.onclick = () => { T.hidden = true; ton('equip'); f(); }; return b; })); w.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
@@ -99,15 +126,18 @@ function welle(liste, danach) { S.wellen = { liste, i: 0, danach }; naechsteWell
 function naechsteWelle() { const w = S.wellen, z = w.liste[w.i++]; for (const [dx, zz, o] of z) G.legion(mitte(zz) + dx, zz, o); AU.setMood?.('combat'); }
 /** Kurze Hinweise im ersten Kampf, einer nach dem anderen */
 function kampfTipps() { const T = [[.5, 'Leicht und schwer mischen: jede Folge gibt einen anderen Hieb'], [9, `${taste('Rechtsklick', 'Y', 'Schwer')} halten lädt in drei Stufen`], [18, `Goldenes Zeichen: kurz ${taste('F', 'LB', 'Parade')} antippen und zurückschlagen`], [27, `Rotes Zeichen: mit ${taste('Umschalt', 'B', 'Dash')} ausweichen`], [38, 'Kniet ein Gegner, beendet der nächste Hieb den Kampf']]; T.forEach(([t, x]) => setTimeout(() => { if (S.phase === 'marktKampf' && S.lage === 'spiel') hinweis(x, 5.5); }, t * 1000)); }
-const lager = p => { S.punkt = { phase: S.phase, p: p.clone(), blick: H.blick }; H.hp = Math.max(H.hp, H.hpMax * .8); };
+const lager = p => { S.punkt = { phase: S.phase, p: p.clone(), blick: H.blick }; H.hp = Math.max(H.hp, H.hpMax * .8); if (S.phase !== 'grube') sichere(); };
 const KAP = {
   markt() { S.phase = 'markt'; AU.setMood?.('explore'); auftrag('Zum Markt von Khepri', bei(ORT.markt[1] + 8)); ort('Khepri', 'Minen, Staubzüge, Wasserhandel'); lager(H.pos); },
   marktKampf() { S.phase = 'marktKampf'; rede('Solaris', 'Nulllegion. Mitten zwischen den Zelten.'); auftrag('Markt befreien', null); welle([[[-4, -52], [4, -54], [0, -60]], [[-7, -50], [6, -58], [0, -64], [9, -66, { schuetze: true }]], [[-5, -50], [5, -50], [-8, -60], [8, -60], [0, -66, { schwer: true }]]], () => { H.ahnenFrei = 1; S.haupt.markt = 1; H.punkte++; G.druck = 4; KAP.bruecke(); }); kampfTipps(); },
   bruecke() { S.phase = 'bruecke'; AU.setMood?.('explore'); rede('Marktfrau', 'Krail hat die Brücke gesprengt. Drüben halten sie unsere Leute fest.', 4.6); auftrag('Schlucht überqueren', bei(ORT.drueben - 3)); lager(bei(-78)); },
   hof() { S.phase = 'hof'; ort('Minenhof', 'Krails Beschlagnahmelager'); lager(H.pos); auftrag('Minenhof sichern', null); welle([[[-6, -205], [6, -207], [0, -214], [-11, -222, { schuetze: true }]], [[0, -216, { schwer: true }], [-8, -212], [8, -212], [11, -226, { schuetze: true }], [-11, -226, { schuetze: true }]]], () => { AU.setMood?.('explore'); S.haupt.hof = 1; H.punkte++; S.phase = 'schmiede'; S.schmiede = bei(-236, 7); H.heile(999); lager(bei(-232)); rede('Solaris', 'Das Tor führt zu Krail.'); auftrag('Durch das Tor zur Arena', bei(ORT.tor)); }); },
   arena() { szeneJack(); },
+  /** Kampfgrube: endlose Wellen, jede etwas härter. Hier wird geübt und gelernt. */
+  grube() { S.phase = 'grube'; S.wn = 0; ort('Kampfgrube', 'Endlose Wellen'); lager(H.pos); auftrag('Welle 1', null); G.druck = 3; const naechste = () => { S.wn++; H.punkte += S.wn > 1 ? 1 : 0; S.rekord = Math.max(S.rekord || 0, S.wn - 1); if (S.wn > 1) { hinweis(`Welle ${S.wn - 1} geschafft. +1 Lernpunkt (${taste('T', 'Ansicht-Taste', 'Pause')})`, 3); H.heile(H.hpMax * .3); H.mun = 100; } sichereGrube(); auftrag(`Welle ${S.wn}`, null); G.druck = Math.min(5, 3 + (S.wn / 4 | 0)); G.haerte = 1 + (S.wn - 1) * .08; const n = Math.min(9, 3 + (S.wn * .7 | 0)), l = Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + S.wn; return [Math.sin(a) * 9, -214 + Math.cos(a) * 9, { schwer: S.wn > 1 && i % 4 === 1, schuetze: S.wn > 2 && i % 4 === 3 }]; }); welle([l], naechste); }; naechste(); },
 };
-function zurueck() { G.leeren(); S.beute.forEach(b => scene.remove(b.m)); S.beute.length = 0; $('.blende').classList.add('zu'); setTimeout(() => { const p = S.punkt; Object.assign(H, { hp: H.hpMax, tot: false, move: null, hitze: 0, ueberhitzt: 0, rest: 0, folge: '', starr: 0, en: Math.max(H.en, 50), sturz: 0 }); H.pos.copy(p.p); H.v.set(0, 0, 0); H.F.spiel('Idle_Loop', { fade: 0 }); S.wellen = null; UI.boss.classList.remove('an'); lage('spiel'); if (p.phase === 'arena') szeneJack(true); else if (p.phase === 'verdict') szeneVerdict(true); else if (p.phase === 'schmiede') { S.phase = 'schmiede'; auftrag('Durch das Tor zur Arena', bei(ORT.tor)); } else KAP[p.phase === 'marktKampf' ? 'markt' : p.phase](); $('.blende').classList.remove('zu'); }, 650); }
+const sichereGrube = () => { const d = stand(); if (d) { try { localStorage.setItem(LAGER, JSON.stringify({ ...d, stufe: H.stufe, xp: H.xp, hpMax: H.hpMax, material: H.material, punkte: H.punkte, kann: [...H.kann], kunstKann: [...H.kunstKann], kunst: H.kunst, waffen: H.waffen, rekord: S.rekord })); } catch { /* privat */ } } };
+function zurueck() { G.leeren(); H.fern.leeren(); S.beute.forEach(b => scene.remove(b.m)); S.beute.length = 0; $('.blende').classList.add('zu'); setTimeout(() => { const p = S.punkt; Object.assign(H, { hp: H.hpMax, tot: false, move: null, hitze: 0, ueberhitzt: 0, rest: 0, folge: '', starr: 0, en: Math.max(H.en, 50), sturz: 0, mun: 100, riese: null, opfer: null }); H.pos.copy(p.p); H.v.set(0, 0, 0); H.F.spiel('Idle_Loop', { fade: 0 }); S.wellen = null; UI.boss.classList.remove('an'); lage('spiel'); if (p.phase === 'arena') szeneJack(true); else if (p.phase === 'verdict') szeneVerdict(true); else if (p.phase === 'schmiede') { S.phase = 'schmiede'; auftrag('Durch das Tor zur Arena', bei(ORT.tor)); } else KAP[p.phase === 'marktKampf' ? 'markt' : p.phase](); $('.blende').classList.remove('zu'); }, 650); }
 
 // ---------- Zwischenszenen ----------
 const Am = V(mitte(ORT.arena[1]) + ORT.arena[0], 0, ORT.arena[1]); Am.y = hoehe(Am.x, Am.z);
@@ -143,6 +173,7 @@ function szeneJack(kurz) {
 function szeneVerdict(kurz) {
   const alt = G.boss, p = alt?.typ === 'jack' ? alt.pos.clone() : V(Am.x, Am.y, Am.z - 14), blick = alt?.blick || 0; S.phase = 'verdict'; if (alt) { alt.still = true; alt.unverwundbar = true; }
   const tausch = () => { G.leeren(); const g = G.mech('verdict', p.x, p.z, 3300, 1350); g.blick = blick; g.still = true; bossleiste(g); auftrag('Iron Verdict aufhalten', null); ton('boss'); FX.stoss(1.4); for (let i = 0; i < 5; i++) FX.staub(p.clone().setY(p.y + i * 4), 12, 5, 0x6e5f50, .8); FX.welle(p, 30, 1.2); FX.truemmer(p.clone().setY(p.y + 12), 60, 4, 0x3c342c, 14); };
+  if (!H.waffen.includes('schwarm')) { const o = V(Am.x + 6, 0, Am.z + 26); o.y = hoehe(o.x, o.z); H.fern.lege(WAFFEN.find(w => w.id === 'schwarm'), o); }
   const los = () => { G.boss.still = false; G.boss.warte = 1.4; H.ahnenFrei = 2; H.en = Math.max(H.en, 60); H.heile(H.hpMax * .35); lager(H.pos); S.punkt.p.copy(Am).z += 34; S.punkt.p.y = hoehe(S.punkt.p.x, S.punkt.p.z); hinweis('Iron Verdict dreht langsam. Bleib in seinem Rücken und spring über die Bodenwelle.', 5); };
   if (kurz) { tausch(); return los(); }
   const u = V(Math.sin(blick), 0, Math.cos(blick)), s = V(u.z, 0, -u.x), k = (v, h, r) => p.clone().addScaledVector(u, v).addScaledVector(s, r).setY(p.y + h);
@@ -162,7 +193,7 @@ function szeneSieg() {
   const li = new THREE.PointLight(0xff8a3a, 26, 12, 1.8); li.position.set(0, 1.5, .3); g.add(li); g.position.copy(p); g.rotation.y = -.5; scene.add(g);
 }
 function buch(p) { const g = new THREE.Group(), l = new THREE.MeshStandardMaterial({ color: 0x3a2018, roughness: .8 }), s = new THREE.MeshStandardMaterial({ color: 0xb9a98c, roughness: .95 }), b = (w, h, d, m, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; g.add(o); }; b(.62, .05, .84, l, .03); b(.56, .12, .78, s, .11); b(.62, .05, .84, l, .19); const li = new THREE.PointLight(0xffc88a, 9, 7, 1.8); li.position.y = 1; g.add(li); g.position.copy(p); g.rotation.set(.05, .6, .04); scene.add(g); return g; }
-function ende() { S.haupt.buch = 1; const m = Math.floor(S.spielzeit / 60), s = String(Math.floor(S.spielzeit % 60)).padStart(2, '0'); tafel('Khepri atmet auf', `Das Frachtbuch belegt jede Geisel und jeden gestohlenen Staubzug. Zeit ${m}:${s}, ${S.besiegt} Gegner, Stufe ${H.stufe}, ${S.tode === 1 ? 'ein Sturz' : S.tode + ' Stürze'}.`, [['Noch einmal', () => location.reload()]]); }
+function ende() { S.haupt.buch = 1; S.runde = (S.runde || 0) + 1; H.punkte += 5; S.punkt = null; S.haupt = {}; sichere(); const m = Math.floor(S.spielzeit / 60), s = String(Math.floor(S.spielzeit % 60)).padStart(2, '0'); tafel('Khepri atmet auf', `Das Frachtbuch belegt jede Geisel und jeden gestohlenen Staubzug. Zeit ${m}:${s}, ${S.besiegt} Gegner, Stufe ${H.stufe}, ${S.tode === 1 ? 'ein Sturz' : S.tode + ' Stürze'}.`, [['Weiter, mit allem Gelernten', () => location.reload(), 'Gegner werden stärker, +5 Lernpunkte']]); }
 function bossleiste(g) { UI.boss.querySelector('h2').textContent = g.name; S.fuell = 1; UI.boss.classList.add('an'); }
 
 // ---------- Kamera ----------
@@ -196,7 +227,7 @@ function regeln(dt) {
   if (S.buch) { if (S.buch.position.distanceTo(p) < 3) { aktion = true; if (I.neu.aktion) { scene.remove(S.buch); S.buch = null; ton('lootU'); return ende(); } } }
   if (aktion !== S.aktion) { S.aktion = aktion; body.classList.toggle('aktion', aktion); } if (aktion) hinweis(`${taste('G', 'Steuerkreuz oben', 'Aktion')}: ${S.buch ? 'Frachtbuch sichern' : 'Feldschmiede'}`, .3);
   // Grenzen: während der Kämpfe bleibt der Kampfplatz geschlossen
-  const zu = S.phase === 'marktKampf' ? [-30, -84] : S.phase === 'hof' ? [-168, -256] : S.phase === 'bruecke' || S.phase === 'markt' ? [2, -400] : null; if (zu) { p.z = klemm(p.z, zu[1], zu[0]); } if (S.phase === 'hof' || S.phase === 'marktKampf') p.x = klemm(p.x, mitte(z) - 26, mitte(z) + 26);
+  const zu = S.phase === 'marktKampf' ? [-30, -84] : S.phase === 'hof' ? [-168, -256] : S.phase === 'bruecke' || S.phase === 'markt' ? [2, -400] : null; if (zu) { p.z = klemm(p.z, zu[1], zu[0]); } if (S.phase === 'grube') p.z = klemm(p.z, -240, -190); if (S.phase === 'hof' || S.phase === 'marktKampf' || S.phase === 'grube') p.x = klemm(p.x, mitte(z) - 26, mitte(z) + 26);
   if (G.boss || S.phase === 'sieg') { bild.copy(p).sub(Am).setY(0); const l = bild.length(), r = ORT.arenaR - 6; if (l > r) { p.x = Am.x + bild.x / l * r; p.z = Am.z + bild.z / l * r; } }
   const g = G.boss; if (g && !g.tot && !g.still && !H.riese) { if (g.typ === 'jack' && g.hp < g.hpMax * .4) return szeneVerdict(); if (g.typ === 'verdict' && g.hp < g.hpMax * .38 && H.ahnenFrei < 3) { H.ahnenFrei = 3; H.en = 100; rede('Solaris', 'Ihr wolltet das Erbe sehen.', 3); }
     if (H.ahnen < H.ahnenFrei && H.en >= 100 && !S.ahnT) { S.ahnT = 1; hinweis(`${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[H.ahnen + 1].name}`, 4); } if (H.en < 100) S.ahnT = 0; }
@@ -204,7 +235,7 @@ function regeln(dt) {
 function anzeigen(dt) {
   sk(UI.hp, H.hp / H.hpMax); sk(UI.hpu, H.hp / H.hpMax); sk(UI.en, H.en / 100); kl(body, 'knapp', H.hp < H.hpMax * .3); AU.setLow?.(H.hp < H.hpMax * .3 && !H.tot && S.lage === 'spiel'); kl(UI.held, 'voll', H.en >= 100); tx(UI.stufe, H.stufe); tx(UI.mat, H.material);
   tx(UI.ahnen, H.ahnen ? `${STUFEN[H.ahnen].name} ${Math.ceil(H.ahnenZeit)} s` : H.folge ? { muede: 'Erschöpft', schwer: 'Schwere Arme', schwach: 'Geschwächt' }[H.folge] : H.en >= 100 && H.ahnenFrei ? `${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[1].name}` : '');
-  kl(UI.hitze, 'an', H.hitze > .02); kl(UI.hitze, 'heiss', H.ueberhitzt > 0); sk(UI.hi, H.hitze); UI.slots.forEach(e => kl(e, 'da', H.en >= 50)); kl(UI.za, 'an', H.zaehler > 2); if (H.zaehler) tx(UI.zab, H.zaehler); if (H.zaehler >= 30) neben('serie'); kampfAnzeige();
+  kl(UI.hitze, 'an', H.hitze > .02); kl(UI.hitze, 'heiss', H.ueberhitzt > 0); sk(UI.hi, H.hitze); UI.slots.forEach(e => kl(e, 'da', H.en >= 50)); kl(UI.za, 'an', H.zaehler > 2); if (H.zaehler) tx(UI.zab, H.zaehler); if (H.zaehler >= 30) neben('serie'); kampfAnzeige(); arsenalLauf();
   const g = G.boss; if (g) { S.fuell = Math.min(1, (S.fuell ?? 1) + dt * .5); const [r, l] = UI.boss.querySelectorAll('i'), u = UI.boss.querySelector('u'); sk(r, g.panzer / g.panzerMax * S.fuell); sk(l, g.hp / g.hpMax * S.fuell); sk(u, g.hp / g.hpMax * S.fuell); tx(UI.boss.lastElementChild, g.z === 'taumel' ? 'Taumelt' : g.z === 'schlag' && !g.getan ? 'Greift an' : g.panzer > 0 ? 'Gepanzert' : ''); }
   if (S.ziel) { bild.copy(S.ziel); const d = Math.round(bild.distanceTo(H.pos)); tx(UI.aD, d + ' m'); bild.y += 2.4; schirm(S.ziel.clone().setY(S.ziel.y + 2.4), sp); const x = sp.v ? klemm(sp.x, 40, innerWidth - 40) : sp.x > innerWidth / 2 ? 40 : innerWidth - 40, y = klemm(sp.v ? sp.y : innerHeight * .5, 120, innerHeight - 170); UI.ziel.style.transform = `translate(${x | 0}px,${y | 0}px)`; UI.ziel.style.opacity = d < 5 ? 0 : 1; tx(UI.zielT, d + ' m'); } else { UI.ziel.style.opacity = 0; const n = G.lebend(); tx(UI.aD, G.boss ? '' : n ? `${n} ${n === 1 ? 'Gegner' : 'Gegner übrig'}` : ''); }
   kl(UI.marke, 'an', !!S.fest); if (S.fest) { schirm(S.fest.pos.clone().setY(S.fest.pos.y + (S.fest.hoehe || 2) * .55), sp); UI.marke.style.transform = `translate(${sp.x | 0}px,${sp.y | 0}px)`; }
@@ -218,8 +249,8 @@ function tick(dt, t) {
   let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } else if (FX.lupe > 0) { FX.lupe -= dt; d = dt * .34; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel') d = H.tot ? dt : 0; S.zeit += d;
   if (S.szene) { const Z = S.szene; Z.t += dt; if ((I.neu.sprung || I.neu.ok || I.neu.schlag) && Z.t > .5) Z.t = 99; if (Z.t >= Z.s[Z.i][0]) { Z.t = 0; if (++Z.i >= Z.s.length) { S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); } else Z.s[Z.i][5]?.(); } }
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
-  if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * 1.9) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
-  tiere.userData.zeit.value = t; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
+  if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
+  H.fern.finde(t, spielbar); tiere.userData.zeit.value = t; I.neigung = S.pitch; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
   fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus);
 }
 if (Q.has('cam')) { const a = Q.get('cam').split(',').map(Number); lage('foto'); const alt = kamera; window.__cam = a; }
@@ -229,9 +260,18 @@ let gb = 0, gh = 0; function groesse() { const b = innerWidth, h = innerHeight; 
 const vollbild = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* iPhone: nur Drehen von Hand */ } };
 $('.skip').addEventListener('click', () => { const Z = S.szene; if (!Z) return; for (let i = Z.i + 1; i < Z.s.length; i++) if (S.phase !== 'vor') Z.s[i][5]?.(); S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); });
 $('#gl').addEventListener('touchstart', () => { if (S.szene && S.szene.t > .5) S.szene.t = 99; }, { passive: true });
-document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') $('.steuerung').toggleAttribute('hidden'); if (m === 'start') { $('.blende').classList.add('zu'); if (I.art === 'touch') vollbild(); setTimeout(() => { G.leeren(); titelMech = null; lage('spiel'); S.yaw = Math.PI; szeneVorgeschichte(() => { $('.blende').classList.add('zu'); setTimeout(() => { S.yaw = Math.PI; kInit = false; KAP.markt(); $('.blende').classList.remove('zu'); }, 450); }); $('.blende').classList.remove('zu'); }, 620); } });
-if (!Q.has('cam')) titelBild();
+document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') $('.steuerung').toggleAttribute('hidden'); if (['start', 'weiter', 'grube'].includes(m)) beginne(m); });
+function beginne(m) {
+  if (S.beginnt) return; S.beginnt = true; const d = stand(); if (d) { if (m === 'start') { const { kann, kunstKann, waffen, punkte, stufe, runde } = d; if (runde > 0) ladeStand({ ...d, phase: null }); } else ladeStand(d); }
+  $('.blende').classList.add('zu'); if (I.art === 'touch') vollbild();
+  setTimeout(() => { G.leeren(); titelMech = null; G.haerte = 1 + (S.runde || 0) * .35; kisten(); arsenalZeigen(); lage('spiel'); S.yaw = Math.PI; kInit = false;
+    if (m === 'grube') { H.pos.copy(bei(-212)); KAP.grube(); } else if (m === 'weiter' && d?.phase && d.ort) { S.punkt = { phase: d.phase, p: V(...d.ort), blick: Math.PI }; zurueck(); return; }
+    else szeneVorgeschichte(() => { $('.blende').classList.add('zu'); setTimeout(() => { S.yaw = Math.PI; kInit = false; KAP.markt(); $('.blende').classList.remove('zu'); }, 450); });
+    $('.blende').classList.remove('zu'); }, 620);
+}
+{ const d = stand(); $('[data-menue=weiter]').hidden = !(d?.phase && d.ort); if (d?.rekord) $('[data-menue=grube]').textContent = `Kampfgrube, Rekord Welle ${d.rekord}`; if (d?.runde) $('[data-menue=start]').textContent = `Runde ${d.runde + 1} starten`; }
+if (!Q.has('cam')) titelBild(); arsenalZeigen();
 H.beiGeist = () => neben('geist'); H.beiParade = () => neben('parade');
-window.__fx = { szeneVorgeschichte, technikTafel, pause, ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
+window.__fx = { kisten, sichere, stand, beginne, arsenalZeigen, szeneVorgeschichte, technikTafel, pause, ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
 renderer.setAnimationLoop(ms => frame(ms / 1000));
 if (!Q.has('cam')) setTimeout(() => { if (S.lage === 'laden') lage('menue'); }, Q.has('test') ? 0 : Math.max(0, 2000 - (performance.now() - beginn)));

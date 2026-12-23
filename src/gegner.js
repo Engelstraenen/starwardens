@@ -16,7 +16,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   function legionHolen() { const f = vorrat.pop(); if (f) { f.root.visible = true; return f; } const F = baueFigur('legion', { stoff: { roughness: .6, metalness: .2 } }); const s = new THREE.Mesh(new THREE.BoxGeometry(.012, .15, .02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2418).multiplyScalar(3) })); s.position.set(.03, .1, .115); F.G.head.add(s); for (const e of [1, -1]) { const f = new THREE.Mesh(finne, finneM); f.position.set(e * .2, .1, -.07); f.rotation.set(-.12, 0, -e * .3); f.castShadow = true; F.G.spine003.add(f); } F.sensor = s; scene.add(F.root); return F; }
   G.legion = (x, zz, { schwer = false, schuetze = false } = {}) => {
     const F = legionHolen(), g = { art: 'legion', name: schwer ? 'Nulllegion Schwere' : 'Nulllegion', F, pos: F.root.position, v: V(), blick: 0, r: .45, hp: schwer ? 300 : 145, hpMax: schwer ? 300 : 145, haltung: 0, z: 'an', t: 0, warte: R(.6, 2), tot: false, seite: Math.random() < .5 ? 1 : -1, schuetze, schwer, id: Math.random(), hoehe: schwer ? 2.35 : 2 };
-    g.gr = schwer ? 1.18 : 1; F.root.scale.setScalar(g.gr); g.pos.set(x, hoehe(x, zz) + 5.5, zz); F.sensor.visible = true; F.spiel('Jump_Loop', { fade: 0 }); L.push(g); return g;
+    g.hp = g.hpMax *= G.haerte || 1; g.gr = schwer ? 1.18 : 1; F.root.scale.setScalar(g.gr); g.pos.set(x, hoehe(x, zz) + 5.5, zz); F.sensor.visible = true; F.spiel('Jump_Loop', { fade: 0 }); L.push(g); return g;
   };
   // Angriffe: gold = parierbar, rot = nur ausweichen
   const SCHLAEGE = {
@@ -60,7 +60,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
           else {
             ton('swing'); if (A.kreis) { FX.welle(g.pos, A.kreis * 1.2, .5); FX.staub(g.pos, 14, 1.6); FX.stoss(.5); ton('slam'); }
             if (A.kreis ? d < A.kreis && dy < .8 : d < 2.1 * g.gr && Math.abs(dy) < 1.6 && diff(g.blick, a) < .9) {
-              const e = held.nimm(A.s, g.pos, { g, art: g.rot ? 'rot' : '', schwer: g.rot });
+              const e = held.nimm(A.s * Math.sqrt(G.haerte || 1), g.pos, { g, art: g.rot ? 'rot' : '', schwer: g.rot });
               if (e === 'parade') { g.v.addScaledVector(z, -4); wanke(g, 1.5, 58); } else if (e === 'geist') wanke(g, 1, 24); else if (e === 'schild') { g.v.addScaledVector(z, -6); wanke(g, .8, 12); }
             }
           }
@@ -87,6 +87,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   const kg = new THREE.TorusGeometry(.42, .12, 6, 12).scale(1, .62, 1), km = new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: .85, roughness: .45 }), kette = new THREE.InstancedMesh(kg, km, 110); kette.frustumCulled = false; kette.castShadow = true; kette.visible = false; scene.add(kette); const O = new THREE.Object3D();
   function zeichneKette(a, b, anteil) { const n = 110, l = a.distanceTo(b); kette.visible = true; for (let i = 0; i < n; i++) { const u = i / (l / .62); if (u > 1) { O.scale.setScalar(0); O.updateMatrix(); kette.setMatrixAt(i, O.matrix); continue; } O.position.lerpVectors(a, b, u); O.position.y -= Math.sin(u * Math.PI) * l * .06 * (1 - anteil); O.scale.setScalar(1); O.lookAt(b); O.rotateZ(i % 2 ? Math.PI / 2 : 0); O.rotateY(Math.PI / 2); O.updateMatrix(); kette.setMatrixAt(i, O.matrix); } kette.instanceMatrix.needsUpdate = true; }
   G.mech = (art, x, zz, hp, panzer) => {
+    hp *= G.haerte || 1; panzer *= G.haerte || 1;
     const F = baueFigur(art, { detail: true, stoff: { roughness: .68, metalness: .3 } }); scene.add(F.root);
     const g = { art: 'mech', typ: art, name: art === 'jack' ? 'GALLOWS JACK' : 'IRON VERDICT', F, pos: F.root.position, v: V(), blick: 0, r: art === 'jack' ? 4.2 : 6, hp, hpMax: hp, panzer, panzerMax: panzer, z: 'warte', t: 0, warte: 1.5, tot: false, hoehe: F.hoehe, schrittT: 0, nr: 0, brueche: 0 }; g.pos.set(x, hoehe(x, zz), zz);
     const au = new THREE.PointLight(0xff2a18, 16, 11, 1.8); au.position.set(0, art === 'jack' ? .02 * F.hoehe : -.1 * F.hoehe, .12 * F.hoehe); F.G[art === 'jack' ? 'head' : 'spine003'].add(au); g.auge = au; G.boss = g; L.push(g); return g;
@@ -99,7 +100,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     } else if (g.z === 'schlag') {
       const x = g.x; g.blick = dreh(g.blick, Math.atan2(g.ort.x - g.pos.x, g.ort.z - g.pos.z), dt * wend * 1.4); haltung = [x.n, g.t / g.dauer]; F.G.handR.getWorldPosition(p);
       if (x.haken) { const u = (g.t - x.warn * .72) / (x.warn * .28); if (u > 0) { q.lerpVectors(p, g.ort, Math.min(1, u)); if (g.t > g.dauer * .75) { const r = 1 - (g.t - g.dauer * .75) / (g.dauer * .25); q.lerpVectors(p, g.ort, Math.max(0, r)); } zeichneKette(p, q, Math.min(1, u)); } }
-      if (!g.getan && g.t >= x.warn) { g.getan = true; ton('slam'); FX.stoss(Math.max(.3, 1.3 - d * .025)); for (const o of g.orte) { FX.welle(o, x.r * 1.3, .6); FX.staub(o, x.haken ? 7 : 16, x.r * .32); FX.truemmer(o, 10, 1.6, 0x5a4a3c, 8); FX.funken(o, 26, null, 11); const e = q.copy(spieler).sub(o); const hy = e.y; e.y = 0; if (e.length() < x.r && hy < 3.2) { const res = held.nimm(x.s * 1.3, g.pos, { schwer: true, g, art: g.rot ? 'rot' : '' }); if (res === 'parade') { FX.stoss(.9); if (g.panzer > 0) { g.panzer -= g.panzerMax * .16; if (g.panzer <= 0) panzerWeg(g); } else g.hp = Math.max(1, g.hp - g.hpMax * .03); } if (x.haken && res === 'treffer') held.v.addScaledVector(z.normalize(), -16); } }
+      if (!g.getan && g.t >= x.warn) { g.getan = true; ton('slam'); FX.stoss(Math.max(.3, 1.3 - d * .025)); for (const o of g.orte) { FX.welle(o, x.r * 1.3, .6); FX.staub(o, x.haken ? 7 : 16, x.r * .32); FX.truemmer(o, 10, 1.6, 0x5a4a3c, 8); FX.funken(o, 26, null, 11); const e = q.copy(spieler).sub(o); const hy = e.y; e.y = 0; if (e.length() < x.r && hy < 3.2) { const res = held.nimm(x.s * 1.3 * Math.sqrt(G.haerte || 1), g.pos, { schwer: true, g, art: g.rot ? 'rot' : '' }); if (res === 'parade') { FX.stoss(.9); if (g.panzer > 0) { g.panzer -= g.panzerMax * .16; if (g.panzer <= 0) panzerWeg(g); } else g.hp = Math.max(1, g.hp - g.hpMax * .03); } if (x.haken && res === 'treffer') held.v.addScaledVector(z.normalize(), -16); } }
         if (x.ring) g.ringe = [{ t: 0, o: g.ort.clone() }]; }
       if (g.z === 'schlag' && g.t > g.dauer) { g.z = 'warte'; g.t = 0; g.warte = g.typ === 'jack' ? R(.7, 1.5) : R(1, 1.9); kette.visible = false; }
     } else if (g.z === 'taumel') { haltung = null; if (g.t > g.lang) { g.z = 'warte'; g.t = 0; g.warte = .8; if (!g.panzer) { g.panzer = g.panzerMax * .7; g.panzerMax = g.panzer; } } }
@@ -112,15 +113,15 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   }
   /** Treffer des Helden auf alle Gegner in Reichweite */
   G.treffer = o => {
-    let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer') continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = e - g.r; if (d > o.r || (g.art === 'legion' && Math.abs(dy) > 3.2)) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++;
-      const krit = o.krit || Math.random() < .1; let s = o.schaden * (krit ? 1.6 : 1) * R(.92, 1.08); p.copy(g.pos).addScaledVector(z, -g.r * .85); p.y = Math.max(o.pos.y + 1.15, g.pos.y + .9);
+    let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer' || g.z === 'puppe' || (o.nur && o.nur !== g) || (o.einmal && g.einmal === o.einmal)) continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = o.nur ? 0 : e - g.r; if (d > o.r || (g.art === 'legion' && Math.abs(dy) > 3.2)) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++; if (o.einmal) g.einmal = o.einmal; if (o.fern) z.copy(g.pos).sub(held.pos).setY(0).normalize();
+      const krit = o.krit || Math.random() < .1; let s = o.schaden * (krit ? 1.6 : 1) * (held.hat('jaeger') && (g.luft || g.z === 'gebrochen' || diff(g.blick, Math.atan2(g.pos.x - held.pos.x, g.pos.z - held.pos.z)) < 1.1) ? 1.5 : 1) * R(.92, 1.08); p.copy(g.pos).addScaledVector(z, -g.r * .85); p.y = Math.max(o.pos.y + 1.15, g.pos.y + .9);
       if (g.art === 'mech') { if (g.panzer > 0) { const vor = g.panzer; g.panzer = Math.max(0, g.panzer - s * (o.panzer || 1)); s *= .28; FX.funken(p, o.schwer ? 34 : 18, q.copy(z).negate(), 9); ton('clash'); const stufe = Math.floor(g.panzer / g.panzerMax * 4), alt = Math.floor(vor / g.panzerMax * 4 - .001); if (stufe < alt && g.panzer > 0) { FX.truemmer(p, 10, 2.4, 0x3c342c, 9); ton('break'); }
           if (g.panzer <= 0) panzerWeg(g); }
         else { s *= g.z === 'taumel' ? 1.5 : 1; FX.funken(p, 26, q.copy(z).negate(), 9, 0xff7a40); ton('hitH'); } }
-      else { FX.funken(p, o.schwer ? 30 : 15, z, 7); FX.truemmer(p, o.schwer ? 5 : 2, .32, 0xa49a8c, 4.5); FX.licht(p, 0xffc080, 16, .1); ton(o.schwer ? 'hitH' : 'hit'); g.haltung += (o.bruch || (o.schwer ? 34 : 13)) / (g.schwer ? 1.7 : 1);
+      else { FX.funken(p, o.schwer ? 30 : 15, z, 7); FX.truemmer(p, o.schwer ? 5 : 2, .32, 0xa49a8c, 4.5); FX.licht(p, 0xffc080, 16, .1); ton(o.schwer ? 'hitH' : 'hit'); g.haltung += (o.bruch || (o.schwer ? 34 : 13)) / (g.schwer ? 1.7 : 1) * (held.hat('eisern') ? 1.4 : 1);
         if (g.z === 'gebrochen') { /* kniet, wartet auf die Vollstreckung */ } else if (g.haltung >= 100 && !g.luft && !o.heb) brich(g);
-        else if (!((g.schwer || g.rot) && !o.schwer && !o.heb && g.z === 'schlag' && !g.getan)) { g.z = 'treffer'; g.t = 0; g.lang = o.taumel || (o.schwer ? .9 : .5); g.F.sensor.scale.set(1, 1, 1); g.F.spiel(Math.random() < .5 ? 'Hit_Chest' : 'Hit_Head', { einmal: true, fade: .04, neu: true }); g.v.addScaledVector(z, (o.zieh ? -o.zieh : o.stoss || 3) / g.gr);
-          if (o.zieh) g.v.set(-z.x, 0, -z.z).multiplyScalar(Math.min(o.zieh, e * 3)); else if (o.heb && !g.schwer) { g.v.set(0, o.heb, 0); g.luft = true; } else if (o.luft && g.luft) { g.v.set(0, 4, 0); } else if (o.schwer) g.v.y = 4.5; } }
+        else if (o.leicht) { g.v.addScaledVector(z, .8); } else if (!((g.schwer || g.rot) && !o.schwer && !o.heb && g.z === 'schlag' && !g.getan)) { g.z = 'treffer'; g.t = 0; g.lang = o.taumel || (o.schwer ? .9 : .5); g.F.sensor.scale.set(1, 1, 1); g.F.spiel(Math.random() < .5 ? 'Hit_Chest' : 'Hit_Head', { einmal: true, fade: .04, neu: true }); g.v.addScaledVector(z, (o.zieh ? -o.zieh : o.stoss || 3) / g.gr);
+          if (o.zieh) g.v.set(-z.x, 0, -z.z).multiplyScalar(Math.min(o.zieh, Math.hypot(g.pos.x - held.pos.x, g.pos.z - held.pos.z) * 3)); else if (o.heb && !g.schwer) { g.v.set(0, o.heb, 0); g.luft = true; } else if (o.luft && g.luft) { g.v.set(0, 4, 0); } else if (o.schwer) g.v.y = 4.5; } }
       g.hp -= s; G.beiZahl?.(p, Math.round(s), krit, g.art === 'mech' && g.panzer > 0);
       if (g.hp <= 0) stirb(g, z); }
     return n;

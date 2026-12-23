@@ -42,6 +42,16 @@ export const MOVES = {
   voll1: { dur: 1.25, hit: .5, two: true, k: [[0, G], [.2, { h: [-60, 0, .2], b: [0, 0], tw: -44, ln: 4 }], [.32, { h: [0, 0, 1.05], b: [0, 0], tw: 18, ln: 26 }], [.44, { h: [0, 0, .98], b: [0, 4], tw: 14, ln: 22 }], [.54, { h: [30, 74, .95], b: [40, 80], tw: 34, ln: -16 }], [.8, { h: [36, 78, .95], b: [60, 84], tw: 36, ln: -16 }], [1, G]] },
   voll2: { dur: 1.2, hit: .56, two: true, k: [[0, G], [.18, { h: [-95, -10, .8], b: [-150, -6], tw: -48, ln: 12 }], [.28, { h: [60, -20, .9], b: [90, -8], tw: 40, ln: 22 }], [.44, { h: [-6, 86, .72], b: [180, 34], tw: -8, ln: -16 }], [.57, { h: [0, -18, 1.02], b: [0, -34], tw: 0, ln: 34 }], [.84, { h: [2, -24, .98], b: [0, -44], tw: 2, ln: 36 }], [1, G]] },
   voll3: { dur: 1.15, hit: .52, two: true, k: [[0, { h: [80, 14, .7], b: [150, 10], tw: 50, ln: 4 }], [.18, { h: [-100, 6, .9], b: [-145, 8], tw: -50, ln: 8 }], [.36, { h: [96, 4, .8], b: [150, 4], tw: 54, ln: 8 }], [.53, { h: [-20, 4, 1.05], b: [-30, 2], tw: -10, ln: 20 }], [.82, { h: [-104, 8, .92], b: [-150, 10], tw: -54, ln: 14 }], [1, G]] },
+  // Arsenal
+  kreuz1: { dur: .42, hit: .42, two: true, k: [[0, G], [.24, { h: [-70, 66, .8], b: [-130, 60], tw: -34, ln: -6 }], [.42, { h: [0, 6, 1.02], b: [10, -10], tw: 4, ln: 14 }], [.62, { h: [66, -42, .88], b: [100, -56], tw: 38, ln: 24 }], [1, G]] },
+  kreuz2: { dur: .42, hit: .42, two: true, k: [[0, { h: [66, -42, .88], b: [100, -56], tw: 38, ln: 24 }], [.24, { h: [72, 62, .8], b: [130, 58], tw: 36, ln: -6 }], [.42, { h: [0, 6, 1.02], b: [-10, -10], tw: 0, ln: 14 }], [.62, { h: [-70, -42, .9], b: [-104, -54], tw: -40, ln: 24 }], [1, G]] },
+  halbmond: { dur: .66, hit: .46, two: true, k: [[0, G], [.28, { h: [-112, 20, .86], b: [-170, 14], tw: -56, ln: 10 }], [.46, { h: [-6, -6, 1.06], b: [-6, -4], tw: 0, ln: 24 }], [.68, { h: [112, -16, .95], b: [158, -8], tw: 60, ln: 20 }], [1, G]] },
+  halbmond2: { dur: .66, hit: .46, two: true, k: [[0, { h: [112, -16, .95], b: [158, -8], tw: 60, ln: 20 }], [.26, { h: [106, -34, .8], b: [165, -24], tw: 58, ln: 28 }], [.46, { h: [4, -38, 1.05], b: [4, -12], tw: 0, ln: 34 }], [.68, { h: [-110, 12, .95], b: [-155, 16], tw: -56, ln: 8 }], [1, G]] },
+  schraube: { dur: .56, hit: .46, two: true, k: [[0, G], [.22, { h: [30, 30, .4], b: [-20, 10], tw: 50, ln: -4 }], [.46, { h: [-4, -4, 1.08], b: [0, -4], tw: -14, ln: 36 }], [.72, { h: [-6, -6, 1.08], b: [-2, -4], tw: -16, ln: 34 }], [1, G]] },
+  fallbeil: { dur: .7, hit: .5, two: true, k: [[0, G], [.26, { h: [40, 82, .82], b: [150, 60], tw: 30, ln: -20 }], [.36, { h: [30, 86, .84], b: [140, 66], tw: 26, ln: -22 }], [.5, { h: [-14, -24, 1.05], b: [-10, -40], tw: -14, ln: 38 }], [.76, { h: [-16, -36, .96], b: [-10, -58], tw: -14, ln: 40 }], [1, G]] },
+  knauf: { dur: .42, hit: .42, two: true, k: [[0, G], [.22, { h: [-60, 16, .3], b: [160, 20], tw: -40, ln: -6 }], [.42, { h: [2, 14, 1], b: [172, 24], tw: 26, ln: 22 }], [.64, { h: [4, 14, .98], b: [172, 24], tw: 26, ln: 20 }], [1, G]] },
+  wurf: { dur: .6, hit: .3, k: [[0, G], [.2, { h: [100, 20, .6], b: [150, 10], tw: 54, ln: 0 }], [.36, { h: [-40, 10, 1], b: [-60, 4], tw: -24, ln: 14 }], [.7, { h: [-90, 14, .9], b: [-120, 10], tw: -46, ln: 10 }], [1, G]] },
+  schuss: { dur: 1, hit: 9, l: [2, 2, .98], k: [[0, { h: [-70, -40, .55], b: [-40, -30], tw: -16, ln: 4 }], [1, { h: [-70, -40, .55], b: [-40, -30], tw: -16, ln: 4 }]] },
   schild: { dur: 1, hit: 9, k: [[0, G], [.3, { h: [-50, -20, .4], b: [-20, 60], tw: 24, ln: 12 }], [1, { h: [-50, -20, .4], b: [-20, 60], tw: 24, ln: 12 }]] },
   // Mech: Anker schwingen, Anker hämmern, Greifer schleudern
   mfeger: { dur: 2.6, hit: .56, k: [[0, G], [.38, { h: [-105, 8, .95], b: [-120, -25], tw: -46, ln: 4 }], [.5, { h: [-70, -20, 1], b: [-70, -40], tw: -20, ln: 16 }], [.6, { h: [10, -28, 1.05], b: [10, -42], tw: 14, ln: 22 }], [.74, { h: [95, -10, .9], b: [110, -20], tw: 50, ln: 14 }], [1, G]] },
@@ -61,7 +71,7 @@ const FW = {
   spin: [[0, { rel: 1 }], [.2, { hd: .12, rel: 1 }], [.5, { hd: .18, L: [.08, .1, .1], rel: 1 }], [.8, { hd: .14, rel: 1 }], [1, { rel: 1 }]],
   exec: [[0, {}], [.35, { hd: -.06, L: [.04, .1, .12] }], [.55, { L: [.12, .45, 0], R: [0, -.18, 0], hd: .34, hf: .16 }], [.8, { L: [.12, .45, 0], R: [0, -.18, 0], hd: .34, hf: .16, rel: .2 }], [1, { L: [.12, .45, 0], rel: 1 }]],
 };
-FW.vorstoss = FW.durchstoss = FW.thrust; FW.rueckhand = FW.konter = FW.slash2; FW.wirbel = FW.spin; FW.voll1 = FW.voll3 = FW.exec; FW.voll2 = FW.slash3; FW.sweep = FW.slash1; FW.ueberkopf = FW.slash3; FW.aufwaerts = FW.slash2;
+FW.kreuz1 = FW.halbmond = FW.knauf = FW.slash1; FW.kreuz2 = FW.halbmond2 = FW.slash2; FW.schraube = FW.thrust; FW.fallbeil = FW.slash3; FW.vorstoss = FW.durchstoss = FW.thrust; FW.rueckhand = FW.konter = FW.slash2; FW.wirbel = FW.spin; FW.voll1 = FW.voll3 = FW.exec; FW.voll2 = FW.slash3; FW.sweep = FW.slash1; FW.ueberkopf = FW.slash3; FW.aufwaerts = FW.slash2;
 function sampleFW(k, t) {
   let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++;
   const [t0, A] = k[i], [t1, B] = k[i + 1]; const s = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0))));
@@ -150,8 +160,8 @@ export function applyMove(A, name, t, w = 1, ctx = null) {
   B.handR.getWorldQuaternion(tmpQ); a4.set(1, 0, 0).applyQuaternion(tmpQ);
   rotWorld(B.handR, new THREE.Quaternion().setFromUnitVectors(a4, bd));
   // zweite Hand am Griff
-  if (!m.two && B.uarmL) { const la = Math.max(25, Math.min(135, 70 - P.h[0] * .55)), le = -18 + Math.max(0, P.h[1]) * .3 - P.ln * .4;
-    const lt = B.chest.getWorldPosition(V()); lt.y += .05 * sc; lt.addScaledVector(sph(la, le, V()).applyQuaternion(rq), .55 * sc);
+  if (!m.two && B.uarmL) { const la = m.l ? m.l[0] : Math.max(25, Math.min(135, 70 - P.h[0] * .55)), le = m.l ? m.l[1] : -18 + Math.max(0, P.h[1]) * .3 - P.ln * .4;
+    const lt = B.chest.getWorldPosition(V()); lt.y += .05 * sc; lt.addScaledVector(sph(la, le, V()).applyQuaternion(rq), (m.l ? .22 + m.l[2] * .48 : .55) * sc);
     ik(B.uarmL, B.farmL, B.handL, lt, new THREE.Vector3(.6, -.6, -.5).applyQuaternion(rq)); }
   if (m.two) { const hp = B.handR.getWorldPosition(V()).addScaledVector(bd, -.1 * sc); ik(B.uarmL, B.farmL, B.handL, hp, new THREE.Vector3(.7, -.6, -.3).applyQuaternion(rq)); }
   // Beine: Füße auf ihre Ziele setzen (verankert in der Welt, bis 'rel' sie zurück zum Körper holt)

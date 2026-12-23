@@ -18,10 +18,10 @@
 <main class="menue">
   <h1><img src="assets/tex/titel.webp" alt="STARWARDENS" width="590" height="45"></h1>
   <p class="unter">Kapitel Khepri</p>
-  <nav><button data-menue="start">Spiel starten</button><button data-menue="steuerung">Steuerung</button><button data-menue="ton">Ton: an</button></nav>
+  <nav><button data-menue="weiter" hidden>Weiterspielen</button><button data-menue="start">Spiel starten</button><button data-menue="grube">Kampfgrube</button><button data-menue="steuerung">Steuerung</button><button data-menue="ton">Ton: an</button></nav>
   <dl class="steuerung" hidden>
     <div><dt>Laufen, Blick</dt><dd>WASD und Maus</dd></div><div><dt>Leichter Hieb</dt><dd>Linksklick</dd></div><div><dt>Schwerer Hieb</dt><dd>Rechtsklick</dd></div><div><dt>Laden, 3 Stufen</dt><dd>Rechtsklick halten</dd></div><div><dt>Parade, Flügelschild</dt><dd>F antippen, F halten</dd></div><div><dt>Ausweichen</dt><dd>Umschalt</dd></div>
-    <div><dt>Springen, gleiten</dt><dd>Leertaste, in der Luft halten</dd></div><div><dt>Specials</dt><dd>Q und E</dd></div><div><dt>Ahnenstufe</dt><dd>R bei voller Energie</dd></div><div><dt>Techniken</dt><dd>T</dd></div><div><dt>Ziel erfassen</dt><dd>Tab</dd></div><div><dt>Aktion</dt><dd>G</dd></div>
+    <div><dt>Springen, gleiten</dt><dd>Leertaste, in der Luft halten</dd></div><div><dt>Specials</dt><dd>Q und E</dd></div><div><dt>Ahnenstufe</dt><dd>R bei voller Energie</dd></div><div><dt>Kampfkünste</dt><dd>X und C</dd></div><div><dt>Schießen, Waffe wechseln</dt><dd>V und B</dd></div><div><dt>Arsenal</dt><dd>T</dd></div><div><dt>Ziel erfassen</dt><dd>Tab</dd></div><div><dt>Aktion</dt><dd>G</dd></div>
   </dl>
 </main>
 <div class="hud" aria-hidden="true">
@@ -29,16 +29,16 @@
   <div class="boss"><h2></h2><div class="leiste ruest"><i></i></div><div class="leiste leben"><i></i><u></u></div><em></em></div>
   <div class="held"><div class="zeile"><span class="stufe">1</span><div class="leisten"><div class="leiste hp"><i></i><u></u></div><div class="leiste en"><i></i></div></div></div><div class="ahnen"></div></div>
   <div class="hitze"><i></i><span>Flügel</span></div>
-  <div class="slots"><div data-slot="0"><kbd>Q</kbd><span></span></div><div data-slot="1"><kbd>E</kbd><span></span></div><div class="mat"><b>0</b> Schrott</div></div>
+  <div class="slots"><div class="waffe"><kbd>V</kbd><span></span><b class="mun"><u></u></b></div><div class="kunst" data-kunst="0"><kbd>X</kbd><span></span></div><div class="kunst" data-kunst="1"><kbd>C</kbd><span></span></div><div data-slot="0"><kbd>Q</kbd><span></span></div><div data-slot="1"><kbd>E</kbd><span></span></div><div class="mat"><b>0</b> Schrott</div></div>
   <div class="folge"></div><div class="ladung"><b><i></i></b><b><i></i></b><b><i></i></b><span></span></div>
   <div class="zaehler"><b></b><span>Treffer</span></div>
   <div class="ziel"><i></i><span></span></div><div class="marke"></div><div class="zahlen"></div>
   <div class="hinweis"></div><div class="ort"><b></b><span></span></div>
 </div>
 <p class="rede" aria-live="polite"><b></b><span></span></p>
-<div class="touchfeld"><div class="stick"><i></i></div><button data-taste="schlag" class="k1">Hieb</button><button data-taste="charge" class="k2">Schwer</button><button data-taste="dash" class="k3">Dash</button><button data-taste="sprung" class="k4">Sprung</button><button data-taste="schild" class="k5">Parade</button><button data-taste="special1" class="k6">I</button><button data-taste="special2" class="k7">II</button><button data-taste="ahnen" class="k8">Ahnen</button><button data-taste="aktion" class="k9">Aktion</button><button data-taste="pause" class="k0" aria-label="Pause">II</button></div>
+<div class="touchfeld"><div class="stick"><i></i></div><button data-taste="schlag" class="k1">Hieb</button><button data-taste="charge" class="k2">Schwer</button><button data-taste="dash" class="k3">Dash</button><button data-taste="sprung" class="k4">Sprung</button><button data-taste="schild" class="k5">Parade</button><button data-taste="special1" class="k6">I</button><button data-taste="special2" class="k7">II</button><button data-taste="ahnen" class="k8">Ahnen</button><button data-taste="aktion" class="k9">Aktion</button><button data-taste="feuer" class="k10">Schuss</button><button data-taste="kunst1" class="k11"></button><button data-taste="kunst2" class="k12"></button><button data-taste="wechsel" class="k13">Waffe</button><button data-taste="pause" class="k0" aria-label="Pause">II</button></div>
 <section class="tafel" hidden><h2></h2><p></p><div class="wahl"></div></section>
-<section class="techniken" hidden><header><h2>Techniken</h2><span class="punkte"></span></header><p class="legende"><i class="l"></i> leicht <i class="s"></i> schwer <i class="d"></i> ausweichen</p><ul></ul><button class="zu">Zurück</button></section>
+<section class="techniken" hidden><header><h2>Arsenal</h2><span class="punkte"></span></header><div class="reiter"><button data-reiter="technik">Techniken</button><button data-reiter="kunst">Kampfkünste</button><button data-reiter="waffe">Waffen</button></div><p class="legende"></p><ul></ul><button class="zu">Zurück</button></section>
 <button class="skip">Überspringen</button>
 <p class="drehen">Quer spielt es sich besser. Dreht das Bild nicht mit, ist die Ausrichtungssperre am Handy an.</p>
 <div class="blende"></div>

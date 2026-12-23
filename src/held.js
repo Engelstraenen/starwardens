@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { baueFigur } from './figur.js';
 import { MOVES, applyMove, moveWeight, upright } from './schwung.js';
 import { hoehe } from './welt.js';
+import { TECHNIK, WAFFEN } from './arsenal.js';
+import { baueKuenste } from './kuenste.js';
+import { baueFernkampf } from './fernkampf.js';
+export { TECHNIK };
 const V = () => new THREE.Vector3(), klemm = (x, a, b) => Math.min(b, Math.max(a, x)), dreh = (a, b, k) => { let d = (b - a) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; return a + d * k; };
 export const STUFEN = [
   { name: '', farbe: null, schaden: 1, tempo: 1, klinge: 1 },
@@ -18,28 +22,16 @@ export const SPECIALS = {
 // Techniken greifen, sobald das Ende der Eingabefolge passt (die längste gewinnt).
 const LEICHT = [['vorstoss', 22, 3, .6], ['sweep', 26, 3.3, 1.3], ['ueberkopf', 36, 3.3, .9], ['rueckhand', 24, 3.1, 1.2], ['wirbel', 28, 3.6, 3.2]];
 const SCHWER = [['slash3', 44, 3.5, 1.1], ['slash2', 42, 3.6, 1.6], ['ueberkopf', 58, 3.6, 1]];
-export const TECHNIK = [
-  { id: 'durchstoss', f: 'LS', name: 'Durchstoß', text: 'Gleitet durch den Gegner hindurch', preis: 0, n: 'durchstoss', s: 46, r: 3.4, w: .8, weit: 7 },
-  { id: 'aufwaerts', f: 'LLS', name: 'Aufwärtshieb', text: 'Wirft Gegner in die Luft', preis: 0, n: 'aufwaerts', s: 38, r: 3.6, w: 1.3, heb: 10.5 },
-  { id: 'doppel', f: 'SS', name: 'Doppelspalter', text: 'Zwei schwere Treffer', preis: 0, n: 'slash2', s: 30, r: 3.7, w: 1.6, mehr: 2, lang: 1.15 },
-  { id: 'kralle', f: 'LSL', name: 'Löwenkralle', text: 'Zwei schnelle Rückhände aus dem Durchstoß', preis: 1, n: 'rueckhand', s: 26, r: 3.5, w: 1.8, mehr: 2, lang: 1.2 },
-  { id: 'sense', f: 'SLS', name: 'Sensenhieb', text: 'Tiefer, weiter Bogen gegen Gruppen', preis: 1, n: 'sweep', s: 56, r: 5, w: 2.4, lang: 1.15 },
-  { id: 'erdspalter', f: 'LLLS', name: 'Erdspalter', text: 'Bodenschlag, reißt alle ringsum um', preis: 1, n: 'ueberkopf', s: 84, r: 5.6, w: 3.2, schwer: true, spalt: true, ende: true },
-  { id: 'schatten', f: 'DL', name: 'Schattenschnitt', text: 'Hieb direkt aus dem Ausweichen', preis: 1, n: 'rueckhand', s: 42, r: 3.4, w: 1.4, weit: 6 },
-  { id: 'himmel', f: 'LLSL', name: 'Himmelsschnitt', text: 'Solaris steigt mit dem Gegner auf', preis: 1, n: 'aufwaerts', s: 40, r: 4.4, w: 3.2, heb: 11.5, mit: true },
-  { id: 'rad', f: 'SSL', name: 'Stahlwirbel', text: 'Drei Drehungen, trifft ringsum', preis: 2, n: 'wirbel', s: 24, r: 4.2, w: 3.2, mehr: 3, lang: 1.7 },
-  { id: 'brecher', f: 'SSS', name: 'Panzerbrecher', text: 'Bricht Haltung und Rüstung', preis: 2, n: 'ueberkopf', s: 66, r: 3.8, w: 1.1, schwer: true, bruch: 90, panzer: 2.4, ende: true },
-  { id: 'sprung', f: 'DS', name: 'Löwensprung', text: 'Sprunghieb aus dem Ausweichen', preis: 2, n: 'ueberkopf', s: 62, r: 4.4, w: 3.2, weit: 8, schwer: true },
-  { id: 'sturm', f: 'LSLS', name: 'Löwensturm', text: 'Drei Durchstöße hintereinander', preis: 2, n: 'durchstoss', s: 34, r: 4, w: 1.4, weit: 9, mehr: 3, lang: 1.5 },
-  { id: 'eidbruch', f: 'SLSL', name: 'Eidbruch', text: 'Irians letzter Schlag: vier Treffer', preis: 3, n: 'wirbel', s: 38, r: 4.8, w: 3.2, mehr: 4, lang: 1.9, panzer: 1.6, ende: true },
-];
+/** "bewegung:schaden!>*" in Hiebe zerlegen */
+const lies = seq => seq.split(' ').map(x => { const [, n, d, z] = x.match(/^(\w+):(\d+)(.*)$/); return { n, s: +d, schwer: z.includes('!'), heb: z.includes('^') ? 10 : 0, weit: z.includes('>') ? 7 : 0, spalt: z.includes('*'), naechster: z.includes('~') }; });
 export const LADEN = [.32, .85, 1.45];   // Sekunden bis Ladestufe 1, 2, 3
 const LADUNG = [null, { n: 'durchstoss', s: 54, r: 4, w: 1, weit: 9, bruch: 40, name: 'Ladehieb I' }, { n: 'aufwaerts', s: 90, r: 4.6, w: 2, bruch: 65, schwer: true, name: 'Ladehieb II' }, { n: 'ueberkopf', s: 112, r: 6.4, w: 3.2, bruch: 100, panzer: 1.6, schwer: true, spalt: true, name: 'Ladehieb III' }];
 export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   const F = baueFigur('solaris', { stoff: { roughness: .66, metalness: .2 } }); scene.add(F.root);
   F.halte('handR', schwert.gruppe); const fl = fluegel(F); const spur = FX.spur(18);
-  const H = { F, pos: F.root.position, v: V(), blick: Math.PI, hp: 100, hpMax: 100, en: 0, stufe: 1, xp: 0, material: 0, klinge: 0, ahnen: 0, ahnenFrei: 0, ahnenZeit: 0, rest: 0, folge: '', hitze: 0, ueberhitzt: 0, schild: 0, boden: true, spruenge: 0, dash: 0, dashPause: 0, sicher: 0, move: null, lade: 0, kette: '', kettenNr: 0, comboZeit: 0, schwerWunsch: 0, punkte: 1, kann: new Set(TECHNIK.filter(t => !t.preis).map(t => t.id)), wunsch: null, tot: false, starr: 0, slots: ['roar', 'aurora'], gleitet: false, treffer: null, zaehler: 0, zaehlerZeit: 0, parade: 0, paradePause: 0, konter: 0, konterZiel: null, krit: 0, opfer: null, riese: null, luft: 0 };
-  H.schadenMal = () => STUFEN[H.ahnen].schaden * (1 + (H.stufe - 1) * .08) * (1 + H.klinge * .14) * (H.folge === 'schwer' || H.folge === 'schwach' ? .75 : 1);
+  const H = { F, pos: F.root.position, v: V(), blick: Math.PI, hp: 100, hpMax: 100, en: 0, stufe: 1, xp: 0, material: 0, klinge: 0, ahnen: 0, ahnenFrei: 0, ahnenZeit: 0, rest: 0, folge: '', hitze: 0, ueberhitzt: 0, schild: 0, boden: true, spruenge: 0, dash: 0, dashPause: 0, sicher: 0, move: null, lade: 0, kette: '', kettenNr: 0, comboZeit: 0, schwerWunsch: 0, punkte: 1, kann: new Set(TECHNIK.filter(t => !t.preis).map(t => t.id)), wunsch: null, tot: false, starr: 0, slots: ['roar', 'aurora'], gleitet: false, treffer: null, zaehler: 0, zaehlerZeit: 0, parade: 0, paradePause: 0, konter: 0, konterZiel: null, luftKette: '', kunst: ['klingensturm', null], kunstKann: new Set(['klingensturm']), kunstPause: {}, haut: 0, spiegel: 0, zorn: 0, zeit: 0, haltPause: 0, waffen: [], waffeNr: 0, mun: 100, takt: 0, zeigt: 0, trefferNr: 0, reihe: [], krit: 0, opfer: null, riese: null, luft: 0 };
+  H.schadenMal = () => STUFEN[H.ahnen].schaden * (1 + (H.stufe - 1) * .08) * (1 + H.klinge * .14) * (H.folge === 'schwer' || H.folge === 'schwach' ? .75 : 1) * (H.zorn > 0 ? 1.4 : 1) * (H.hat('trotz') && H.hp < H.hpMax / 3 ? 1.6 : 1) * (H.hat('rausch') ? 1 + Math.min(40, H.zaehler) * .012 : 1);
+  H.hat = id => H.kunst[0] === id || H.kunst[1] === id;
   const vor = V(), tip = V(), base = V(), z = V(); let id = 0;
   const richtung = (a, o) => o.set(Math.sin(a), 0, Math.cos(a));
   const starte = (n, o = {}) => { H.move = { n, t: 0, d: MOVES[n].dur * (o.lang || 1), hit: MOVES[n].hit, getroffen: false, id: ++id, ...o }; ton(o.schwer ? 'swingH' : 'swing'); };
@@ -49,19 +41,21 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   H.nimm = (n, von, o = {}) => {
     if (H.tot || H.opfer || H.riese) return 'aus';
     if (H.dash > .06 && o.g && !o.g.tot) { geisterschritt(o.g); return 'geist'; }     // im letzten Moment ausgewichen
-    if (H.parade > 0 && o.art !== 'rot' && !o.boden) { parade(o.g, von); return 'parade'; }
+    if ((H.parade > 0 || H.spiegel > 0) && o.art !== 'rot' && !o.boden) { parade(o.g, von); return 'parade'; }
     if (H.sicher > 0 || H.dash > 0) return 'aus';
     if (von) { z.copy(von).sub(H.pos); z.y = 0; z.normalize(); }
     // Flügelschild schützt nur nach vorn
     if (H.schild > 0 && von && z.dot(richtung(H.blick, vor)) > .15) { H.hitze = Math.min(1, H.hitze + n / 160); H.en = Math.min(100, H.en + 5); tip.copy(H.pos).addScaledVector(vor, 1).y += 1.4; FX.funken(tip, 26, vor, 8); FX.licht(tip, 0xffb060, 26, .14); FX.stoss(.35); H.v.addScaledVector(vor, -5 - n * .06); ton('clash'); return 'schild'; }
-    H.hp -= n; H.sicher = 1; H.move = null; H.lade = 0; H.zaehler = 0; FX.stoss(.6); FX.stopp(.07); ton('hurt'); H.starr = o.schwer ? .7 : .28; if (von) H.v.addScaledVector(z, o.schwer ? -13 : -5); if (o.schwer) H.v.y = 5; F.spiel('Hit_Chest', { einmal: true, fade: .05, neu: true }); H.beiSchaden?.(n);
+    if (H.haut > 0) { H.hp = Math.max(1, H.hp - n * .5); H.sicher = .5; FX.funken(tip.copy(H.pos).setY(H.pos.y + 1.3), 20, null, 6); ton('clash'); return 'treffer'; }
+    if (H.hp - n <= 0 && H.hat('halt') && H.haltPause <= 0) { H.haltPause = 60; H.hp = Math.max(n + 1, n + H.hpMax * .2); FX.lupe = Math.max(FX.lupe, .8); ton('roar'); melde('Letzter Halt'); }
+    H.hp -= n; H.sicher = 1; H.move = null; H.danach = null; H.reihe.length = 0; H.lade = 0; H.zaehler = 0; FX.stoss(.6); FX.stopp(.07); ton('hurt'); H.starr = o.schwer ? .7 : .28; if (von) H.v.addScaledVector(z, o.schwer ? -13 : -5); if (o.schwer) H.v.y = 5; F.spiel('Hit_Chest', { einmal: true, fade: .05, neu: true }); H.beiSchaden?.(n);
     if (H.hp <= 0) { H.hp = 0; H.tot = true; H.setzeAhnen(0); F.spiel('Death01', { einmal: true, fade: .1 }); ton('lose'); H.beiTod?.(); } return 'treffer';
   };
   const melde = t => { tip.copy(H.pos).y += 2.5; H.beiMeldung?.(tip, t); };
   /** Perfekte Parade: Zeit stockt, der Angreifer steht offen, der nächste Hieb wird zum Konter */
   function parade(g, von) {
     H.parade = 0; H.paradePause = 0; H.sicher = .5; H.konter = 1.1; H.konterZiel = g && !g.tot ? g : null; if (von) H.blick = Math.atan2(von.x - H.pos.x, von.z - H.pos.z);
-    richtung(H.blick, vor); tip.copy(H.pos).addScaledVector(vor, .9).y += 1.45; FX.funken(tip, 70, null, 11); FX.funken(tip, 30, vor, 13); FX.licht(tip, 0xffd9a0, 22, .2); FX.stopp(.1); FX.lupe = Math.max(FX.lupe, .38); FX.stoss(.5); H.v.addScaledVector(vor, -4); ton('clash'); ton('block');
+    richtung(H.blick, vor); tip.copy(H.pos).addScaledVector(vor, .9).y += 1.45; FX.funken(tip, 70, null, 11); FX.funken(tip, 30, vor, 13); FX.licht(tip, 0xffd9a0, 22, .2); FX.stopp(.1); FX.lupe = Math.max(FX.lupe, .38); FX.stoss(.5); H.v.addScaledVector(vor, -4); ton('clash'); ton('parry'); anhaengen('P');
     H.move = null; starte('parade', { special: true, still: true }); H.gibEnergie(14); H.zaehler++; H.zaehlerZeit = 3.4; melde('Parade'); H.beiParade?.();
   }
   /** Ausweichen im letzten Moment: Schritt hinter den Gegner */
@@ -106,7 +100,7 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   };
   H.gibEnergie = n => { if (H.ahnen < 3) H.en = Math.min(100, H.en + n); };
   H.heile = n => { H.hp = Math.min(H.hpMax, H.hp + n); };
-  H.gibXp = n => { H.xp += n; let auf = false; while (H.xp >= H.xpNaechste()) { H.xp -= H.xpNaechste(); H.stufe++; H.punkte += 2; H.hpMax += 12; H.hp = H.hpMax; auf = true; } if (auf) { FX.welle(H.pos, 3.5, .6, 0xb09a80); ton('level'); H.beiStufe?.(H.stufe); } };
+  H.gibXp = n => { H.xp += n; let auf = false; while (H.xp >= H.xpNaechste()) { H.xp -= H.xpNaechste(); H.stufe++; H.punkte += 3; H.hpMax += 12; H.hp = H.hpMax; auf = true; } if (auf) { FX.welle(H.pos, 3.5, .6, 0xb09a80); ton('level'); H.beiStufe?.(H.stufe); } };
   H.xpNaechste = () => 80 + (H.stufe - 1) * 70;
   function special(n) {
     if (H.en < 50 || H.move?.special || H.starr > 0) { if (H.en < 50) H.beiLeer?.(); return; } H.en -= 50; H.sicher = Math.max(H.sicher, .5);
@@ -123,7 +117,7 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
     const S = STUFEN[H.ahnen], r = m.r * (1 + (S.klinge - 1) * .8), n = H.treffer?.({ pos: H.pos, r, winkel: m.w, schaden: m.schaden * H.schadenMal(), stoss: m.stoss || 3, schwer: m.schwer, richtung: H.blick, heb: m.heb, luft: !H.boden && !m.heb, krit: m.krit, bruch: m.bruch, panzer: m.panzer }) || 0;
     schwert.spitze.getWorldPosition(tip);
     if (m.schwer || m.spalt || m.n === 'ueberkopf') { richtung(H.blick, vor); z.copy(H.pos).addScaledVector(vor, 1.9); z.y = hoehe(z.x, z.z); if (H.boden) { FX.welle(z, m.schwer ? 5 : 2.6, .45); FX.staub(z, m.schwer ? 12 : 6, m.schwer ? 1.6 : .9); FX.funken(z, m.schwer ? 40 : 14, vor, m.schwer ? 11 : 7, S.farbe ?? 0xffb060); FX.stoss(m.schwer ? .7 : .3); ton('slam'); } }
-    if (n) { FX.stopp(m.schwer ? .11 : .055); H.gibEnergie((m.schwer ? 14 : 7) * Math.min(2, n)); H.zaehler += n; H.zaehlerZeit = 3.2; if (m.mit && H.boden) { H.v.y = 10.6; H.boden = false; H.spruenge = 1; } if (!H.boden && !m.mit) H.v.y = Math.max(H.v.y, 2.6); }
+    if (n) { H.trefferNr++; if (H.hat('nachhall') && H.trefferNr % 5 === 0) { FX.welle(H.pos, 5, .4); FX.staub(H.pos, 8, 1.4); H.treffer?.({ pos: H.pos, r: 4.6, rundum: true, schaden: 36 * H.schadenMal(), stoss: 5, bruch: 20 }); } if (H.hat('splitter') && m.schwer) { const g = naechster(5, 3.2); H.fern.splitter(H.pos, g, 34 * H.schadenMal()); } H.mun = Math.min(100, H.mun + 5 * Math.min(3, n) * (H.hat('sammler') ? 2 : 1)); FX.stopp(m.schwer ? .11 : .055); H.gibEnergie((m.schwer ? 14 : 7) * Math.min(2, n)); H.zaehler += n; H.zaehlerZeit = 3.2; if (m.mit && H.boden) { H.v.y = 10.6; H.boden = false; H.spruenge = 1; } if (!H.boden && !m.mit) H.v.y = Math.max(H.v.y, 2.6); }
   }
   const weite = g => Math.hypot(g.pos.x - H.pos.x, g.pos.z - H.pos.z) - (g.r || .5);
   const angreifer = () => { let b = null, bt = 1; for (const g of H.gegner?.() || []) if (!g.tot && g.z === 'schlag' && !g.getan && weite(g) < 7) { const q = (g.hieb ?? g.x?.warn ?? 1) - g.t; if (q < bt) { bt = q; b = g; } } return b; };
@@ -136,16 +130,27 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   H.lerne = id => { const t = TECHNIK.find(x => x.id === id); if (!t || H.kann.has(id) || H.punkte < t.preis) return false; H.punkte -= t.preis; H.kann.add(id); return true; };
   const eile = () => STUFEN[H.ahnen].tempo * (1 + Math.min(12, H.zaehler) * .014);
   function anhaengen(k) { if (H.comboZeit <= 0) { H.kette = ''; H.kettenNr = 0; } H.kette = (H.kette + k).slice(-7); H.comboZeit = 1.35; }
+  const finde = (kette, luft) => { let T = null; for (const t of TECHNIK) if (!!t.luft === luft && H.kann.has(t.id) && kette.endsWith(t.f) && (!T || t.f.length > T.f.length)) T = t; return T; };
+  /** Mehrere Hiebe am Stück. Jeder sucht sein Ziel neu, „nächster“ meidet bereits getroffene Gegner. */
+  function folgeHiebe(seq, o = {}, rest = lies(seq), schon = new Set()) {
+    const e = rest.shift(), w = o.weit || Math.max(5, e.weit); let g = null, b = 1e9;
+    if (e.naechster) for (const x of H.gegner?.() || []) { if (x.tot || x.unverwundbar || x.z === 'an' || x.z === 'opfer') continue; const d = weite(x) + (schon.has(x) ? 30 : 0); if (d < b && weite(x) < w + 3) { b = d; g = x; } } else g = ziel(o.wa ?? null, w + 1); if (g) schon.add(g);
+    schlage(g, { n: e.n, schaden: e.s, r: o.r || (e.n.startsWith('halbmond') ? 4.6 : 3.7), w: e.n === 'wirbel' || e.spalt ? 3.2 : o.w || (e.n.startsWith('halbmond') ? 2.1 : 1.5), schwer: e.schwer, spalt: e.spalt, heb: e.heb, stoss: rest.length ? 1.2 : 6, bruch: o.bruch || (e.schwer ? 34 : 16), panzer: o.panzer, dreht: e.n === 'wirbel', lang: (o.tempo || .86) / Math.sqrt(eile()), rest: rest.length ? () => folgeHiebe('', o, rest, schon) : null }, w, null, 0);
+    H.sicher = Math.max(H.sicher, .12); if (e.schwer) ton('swingH'); H.comboZeit = 1.5;
+  }
   /** Ein Hieb der Kette: 'L' oder 'S'. Techniken gehen vor, sonst läuft die Grundkette weiter. */
   function hieb(k, wa, st) {
     const g = ziel(st > .2 ? wa : null, k === 'L' ? 10.5 : 8), fern = g && weite(g) > 3.4;
     if (g && H.boden && g.z === 'gebrochen') return H.vollstrecke(g);
     if (g && g.art === 'mech' && g.z === 'taumel' && !g.zerlegt && H.boden && weite(g) < 5) return H.zerlege(g);
     if (!H.boden) {
-      if (k === 'S') { H.v.y = -6; H.sturz = 1; starte('ueberkopf', { special: true, still: true, lang: .9 }); ton('swingH'); return; }
+      H.luftKette = (H.luftKette + k).slice(-4); const L = finde(H.luftKette, true);
+      if (k === 'S') { H.v.y = -6; H.sturz = L?.sturz || 1; H.luftKette = ''; starte('fallbeil', { special: true, still: true, lang: .9 }); if (L) { melde(L.name); H.beiTechnik?.(L); } ton('swingH'); return; }
+      if (L) { melde(L.name); H.beiTechnik?.(L); H.luftKette = ''; schlage(g && weite(g) < 7 ? g : null, { n: L.n, schaden: L.s, r: L.r, w: L.w, mehr: L.mehr, stoss: 1, dreht: true, lang: 1 }, 5, wa, st); H.v.y = Math.max(H.v.y, 4); return; }
       H.luft ^= 1; schlage(g && weite(g) < 7 ? g : null, { n: H.luft ? 'luft1' : 'luft2', schaden: 24, r: 3.2, w: 1.5, stoss: 1.5, lang: 1 / eile() }, 5, wa, st); H.v.y = Math.max(H.v.y, 2.2); return;
     }
-    anhaengen(k); let T = null; for (const t of TECHNIK) if (H.kann.has(t.id) && H.kette.endsWith(t.f) && (!T || t.f.length > T.f.length)) T = t;
+    anhaengen(k); const T = finde(H.kette, false);
+    if (T?.seq) { melde(T.name); H.beiTechnik?.(T); folgeHiebe(T.seq, { bruch: T.bruch, panzer: T.panzer, wa: st > .2 ? wa : null }); if (T.ende) { H.kette = ''; H.kettenNr = 0; } return; }
     if (T) {
       schlage(g, { n: T.n, schaden: T.s, r: T.r, w: T.w, heb: T.heb, mit: T.mit, schwer: T.schwer, spalt: T.spalt, stoss: T.heb ? .5 : T.schwer ? 7 : 3, bruch: T.bruch || (k === 'S' ? 30 : 18), panzer: T.panzer, lang: (T.lang || 1) / Math.sqrt(eile()), mehr: T.mehr, dreht: T.n === 'wirbel', weit: T.weit }, T.weit || 5, wa, st);
       if (T.weit) { H.move.durch = T.n === 'durchstoss'; H.sicher = Math.max(H.sicher, .3); } H.beiTechnik?.(T); melde(T.name); if (k === 'S') ton('swingH'); if (T.ende) { H.kette = ''; H.kettenNr = 0; } return;
@@ -155,11 +160,12 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   }
   /** Gehaltener schwerer Hieb: Stufe 1 = 120 %, 2 = 200 %, 3 = 250 % */
   function ladehieb(st0, wa, st) {
-    const L = LADUNG[st0], g = ziel(st > .2 ? wa : null, 8); anhaengen('S'); if (g && H.boden && g.z === 'gebrochen') return H.vollstrecke(g);
+    const L = LADUNG[st0], g = ziel(st > .2 ? wa : null, 8); anhaengen('C'); if (g && H.boden && g.z === 'gebrochen') return H.vollstrecke(g);
     schlage(g, { n: L.n, schaden: L.s, r: L.r, w: L.w, stoss: 4 + st0 * 3, bruch: L.bruch, panzer: L.panzer, schwer: L.schwer, spalt: L.spalt, weit: L.weit, laden: st0 }, L.weit || 6, wa, st); if (st0 === 1) H.move.durch = true; H.sicher = Math.max(H.sicher, .3); richtung(H.blick, vor); FX.staub(H.pos, 5 + st0 * 4, 1 + st0 * .3); FX.stoss(.15 * st0); melde(L.name); ton('swingH');
   }
   H.update = (dt, I, kamW, spielbar) => {
     const S = STUFEN[H.ahnen]; H.sicher -= dt; H.dashPause -= dt; H.comboZeit -= dt; H.starr -= dt; H.zaehlerZeit -= dt; if (H.zaehlerZeit <= 0) H.zaehler = 0;
+    for (const k of ['haut', 'spiegel', 'zorn', 'zeit', 'haltPause', 'flug']) if (H[k] > 0) H[k] -= dt; for (const k in H.kunstPause) H.kunstPause[k] -= dt; if (H.zorn > 0 && Math.random() < dt * 14) { schwert.spitze.getWorldPosition(tip); FX.funken(tip, 2, null, 3); } if (H.spiegel > 0 && Math.random() < dt * 9) { schwert.spitze.getWorldPosition(tip); FX.funken(tip, 2, null, 2); }
     H.parade -= dt; H.paradePause -= dt; H.konter -= dt; H.krit -= dt; if (H.konter <= 0) H.konterZiel = null; if (H.opfer && !H.move) H.opfer = null;
     H.lookLauf(dt); if (H.rest > 0) { H.rest -= dt; if (H.rest <= 0) { H.folge = ''; H.beiAhnen?.(0, ''); } }
     if (H.ahnen) { H.ahnenZeit -= dt; if (H.ahnen === 3) H.hp = Math.max(1, H.hp - H.hpMax * .032 * dt); if (Math.random() < dt * 26) FX.glut(H.pos, 1, 2, S.farbe); if (H.ahnenZeit <= 0) H.setzeAhnen(0); }
@@ -171,10 +177,10 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
     // Bewegung
     const lx = frei ? I.x : 0, ly = frei ? I.y : 0, st = Math.hypot(lx, ly), wa = Math.atan2(-lx, ly) + kamW;   // kamW: Blickrichtung der Kamera
     // Parade: kurzes Fenster beim Antippen, gehalten wird daraus der Flügelschild
-    if (neu.schild && H.paradePause <= 0 && H.dash <= 0) { H.parade = .27; H.paradePause = .4; if (H.move && !H.move.special) H.move = null; H.lade = 0; const g = angreifer(); if (g) H.blick = Math.atan2(g.pos.x - H.pos.x, g.pos.z - H.pos.z); }
-    if (neu.dash && H.dashPause <= 0 && !H.gleitet) { H.dash = .24; H.dashPause = .42; anhaengen('D'); H.move = null; H.lade = 0; const a = st > .2 ? wa : H.blick; H.dashW = a; H.blick = a; H.sicher = Math.max(H.sicher, .26); FX.staub(H.pos, 5, .8); ton('dodge'); F.spiel(H.boden ? 'Roll' : 'Jump_Loop', { einmal: true, fade: .05, tempo: 2.2, neu: true }); }
+    if (neu.schild && H.paradePause <= 0 && H.dash <= 0) { H.parade = H.hat('ruhigehand') ? .54 : .27; H.paradePause = .4; if (H.move && !H.move.special) H.move = null; H.lade = 0; const g = angreifer(); if (g) H.blick = Math.atan2(g.pos.x - H.pos.x, g.pos.z - H.pos.z); }
+    if (neu.dash && H.dashPause <= 0 && !H.gleitet) { H.dash = .24; H.dashPause = H.hat('federleicht') ? .24 : .42; anhaengen('D'); H.move = null; H.lade = 0; const a = st > .2 ? wa : H.blick; H.dashW = a; H.blick = a; H.sicher = Math.max(H.sicher, .26); FX.staub(H.pos, 5, .8); ton('dodge'); F.spiel(H.boden ? 'Roll' : 'Jump_Loop', { einmal: true, fade: .05, tempo: 2.2, neu: true }); }
     let tempo = (an.schild && H.schild > .3 ? 2 : 6.6) * S.tempo * (H.folge === 'muede' ? .82 : H.folge === 'schwach' ? .7 : 1); if (H.lade > 0) tempo *= .35;
-    if (H.dash > 0) { H.dash -= dt; richtung(H.dashW, vor); H.v.x = vor.x * 17; H.v.z = vor.z * 17; }
+    if (H.flug > 0 && H.sturz) { H.v.x = H.flugX; H.v.z = H.flugZ; } else if (H.dash > 0) { H.dash -= dt; richtung(H.dashW, vor); H.v.x = vor.x * 17; H.v.z = vor.z * 17; }
     else if (H.move?.zug > 0) { H.move.zug -= dt; H.v.x = H.move.zx; H.v.z = H.move.zz; if (H.move.zug <= 0) { H.v.x *= .15; H.v.z *= .15; } }
     else if (H.move) { const k = Math.exp(-dt * 7); H.v.x *= k; H.v.z *= k; }
     else { const k = 1 - Math.exp(-dt * (H.boden ? 12 : 3.4)); richtung(wa, vor); H.v.x += (vor.x * st * tempo * (H.gleitet ? 1.75 : 1) - H.v.x) * k; H.v.z += (vor.z * st * tempo * (H.gleitet ? 1.75 : 1) - H.v.z) * k; if (st > .15 && H.schild < .3) H.blick = dreh(H.blick, wa, 1 - Math.exp(-dt * (H.gleitet ? 4 : 13))); else if (H.schild > .1) H.blick = dreh(H.blick, kamW, 1 - Math.exp(-dt * 12)); }
@@ -182,7 +188,7 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
     if (neu.sprung && !H.move?.special) { if (H.boden || H.spruenge < 2) { H.v.y = H.boden ? 9.4 : 9; H.spruenge = H.boden ? 1 : 2; H.boden = false; H.move = null; FX.staub(H.pos, 4, .7); ton('swing'); F.spiel('Jump_Start', { einmal: true, fade: .06, tempo: 1.6, neu: true }); if (H.spruenge === 2) fl.schlag(); } }
     const wars = H.gleitet; H.gleitet = !H.boden && !!an.sprung && H.v.y < 1.5 && H.ueberhitzt <= 0 && !H.move && H.spruenge > 0 && (H.wind || H.spruenge === 2); if (H.gleitet) { if (!wars) ton('swingH'); H.hitze += dt / (H.wind ? 9 : 3.2); H.v.y += ((H.wind ? 1.5 : -1.6) - H.v.y) * (1 - Math.exp(-dt * 5)); ueber(); } else H.v.y -= (H.sturz && H.v.y < 2 ? 70 : H.move && !H.boden && !H.sturz ? 13 : 24) * dt;
     // Leicht und schwer frei verkettbar; schwer gehalten lädt in drei Stufen
-    if (neu.schlag) { H.wunsch = .3; H.schwerWunsch = 0; } if (neu.charge) { H.schwerWunsch = .45; H.wunsch = 0; } H.wunsch -= dt; H.schwerWunsch -= dt;
+    for (const k of [neu.schlag && 'L', neu.charge && 'S']) if (k && H.reihe.length < 3) H.reihe.push(k); if (H.dash > 0 || H.starr > 0) H.reihe.length = Math.min(1, H.reihe.length); if (H.reihe.length && !(H.wunsch > 0) && !(H.schwerWunsch > 0)) { if (H.reihe.shift() === 'L') H.wunsch = .3; else H.schwerWunsch = .45; } if (H.move && (H.move.rest || H.move.mehr > 1 || !H.move.getroffen)) H.comboZeit = Math.max(H.comboZeit, .7); else { H.wunsch -= dt; H.schwerWunsch -= dt; }
     const bereit = frei && !H.move && H.dash <= 0 && H.schild < .5;
     if (bereit && H.wunsch > 0) {
       H.wunsch = 0; H.lade = 0;
@@ -193,19 +199,24 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
       if (H.lade > .3 && Math.random() < dt * 22) { schwert.spitze.getWorldPosition(tip); tip.y = Math.max(tip.y - .1, hoehe(tip.x, tip.z) + .05); FX.funken(tip, 3, null, 3.5); } if (st > .2) H.blick = dreh(H.blick, wa, 1 - Math.exp(-dt * 8));
     } else if (bereit && (H.lade > 0 || H.schwerWunsch > 0)) { const s = LADEN.filter(x => H.lade >= x).length; H.lade = 0; H.schwerWunsch = 0; s ? ladehieb(s, wa, st) : hieb('S', wa, st); }
     H.ladeStufe = LADEN.filter(x => H.lade >= x).length;
+    if (frei) for (const i of [0, 1]) if (neu['kunst' + (i + 1)] && (!H.move || H.move.getroffen) && !H.kuenste.start(i)) H.beiKunstLeer?.(i);
+    if (frei && neu.wechsel) H.fern.wechsel(1); if (frei && neu.wechselz) H.fern.wechsel(-1);
+    if (frei && H.waffen.length && H.dash <= 0 && H.schild < .4 && (neu.feuer || (an.feuer && H.fern.waffe().auto)) && (!H.move || (H.move.getroffen && !H.move.special && !H.move.rest))) { if (H.fern.schuss(kamW, I.neigung || 0)) { H.move = null; H.comboZeit = Math.max(H.comboZeit, .9); } }
     if (neu.special1) special(H.slots[0]); if (neu.special2) special(H.slots[1]);
     if (neu.ahnen && !H.move && H.en >= 100 && H.ahnen < H.ahnenFrei) { H.en = 0; H.setzeAhnen(H.ahnen + 1); }
-    if (H.move) { const m = H.move; m.t += dt; if (m.tu && m.t >= m.nach) { m.tu(); m.tu = null; } if (!m.special && !m.getroffen && m.t >= m.hit * m.d) { m.getroffen = true; schlagTreffer(m); if (m.mehr > 1) { m.mehr--; m.getroffen = false; m.hit += .17; } if (m.durch) { richtung(H.blick, vor); m.zug = .12; m.zx = vor.x * 26; m.zz = vor.z * 26; } } if (m.t >= m.d * ((H.wunsch > 0 || H.schwerWunsch > 0 || an.charge) && m.getroffen && !(m.mehr > 1) ? (m.schwer ? .74 : .62) : 1)) H.move = null; }
+    if (H.move) { const m = H.move; m.t += dt; if (m.tu && m.t >= m.nach) { m.tu(); m.tu = null; } if (!m.special && !m.getroffen && m.t >= m.hit * m.d) { m.getroffen = true; schlagTreffer(m); if (m.mehr > 1) { m.mehr--; m.getroffen = false; m.hit += .17; } if (m.durch) { richtung(H.blick, vor); m.zug = .12; m.zx = vor.x * 26; m.zz = vor.z * 26; } } const fertig = m.t >= m.d * (m.rest ? .6 : 1); if (m.rest && fertig && m.getroffen && !(m.mehr > 1)) m.rest(); else if (m.t >= m.d * ((H.wunsch > 0 || H.schwerWunsch > 0 || an.charge) && m.getroffen && !(m.mehr > 1) ? (m.schwer ? .74 : .62) : 1)) { H.move = null; const d = H.danach; H.danach = null; d?.(); } }
     // Ort
     if (H.riese) riese(dt); else if (H.opfer) H.v.set(0, 0, 0); H.pos.addScaledVector(H.v, H.riese ? 0 : dt); welt.stoss(H.pos, .45); const b = welt.boden ? welt.boden(H.pos) : hoehe(H.pos.x, H.pos.z);
-    if (H.riese) { /* hängt am Mech */ } else if (H.pos.y <= b || (H.boden && H.pos.y - b < .45 && H.v.y <= 0)) { if (!H.boden) { const hart = H.v.y < -9; FX.staub(H.pos, hart ? 9 : 4, hart ? 1.2 : .7); if (hart) FX.stoss(.25); ton('step'); if (H.sturz) { H.sturz = 0; H.move = null; const c = STUFEN[H.ahnen].farbe; FX.welle(H.pos, 9, .6, c ?? 0xb09a80, c != null); FX.staub(H.pos, 20, 2.6); FX.truemmer(H.pos, 14, 1.2); FX.stoss(1.2); ton('slam'); H.treffer?.({ pos: H.pos, r: 7.5, schaden: 95 * H.schadenMal(), rundum: true, stoss: 11, schwer: true }); starte('ueberkopf', { special: true, lang: .7 }); H.move.t = .3; } } H.pos.y = b; H.v.y = 0; H.boden = true; H.spruenge = 0; } else H.boden = false;
+    if (H.riese) { /* hängt am Mech */ } else if (H.pos.y <= b || (H.boden && H.pos.y - b < .45 && H.v.y <= 0)) { if (!H.boden) { const hart = H.v.y < -9; FX.staub(H.pos, hart ? 9 : 4, hart ? 1.2 : .7); if (hart) FX.stoss(.25); ton('step'); H.luftKette = ''; if (H.sturz) { const kraft = H.sturz; H.sturz = 0; H.flug = 0; H.move = null; const c = STUFEN[H.ahnen].farbe; FX.welle(H.pos, 9, .6, c ?? 0xb09a80, c != null); FX.staub(H.pos, 20, 2.6); FX.truemmer(H.pos, 14, 1.2); FX.stoss(1.2); ton('slam'); H.treffer?.({ pos: H.pos, r: 6 + kraft * 1.5, schaden: 70 * kraft * H.schadenMal(), rundum: true, stoss: 11, schwer: true }); starte('ueberkopf', { special: true, lang: .7 }); H.move.t = .3; } } H.pos.y = b; H.v.y = 0; H.boden = true; H.spruenge = 0; } else H.boden = false;
     F.root.rotation.y = H.blick + (H.move?.dreht ? klemm((H.move.t / H.move.d - .16) / .66, 0, 1) * Math.PI * 2 * (H.move.lang > 1.3 ? 3 : 1) : 0);
     // Haltung
     const v2 = Math.hypot(H.v.x, H.v.z);
     if (!H.tot && H.starr <= 0 && H.dash <= 0) { if (!H.boden) F.spiel('Jump_Loop', { fade: .15 }); else if (v2 > 4.4) F.spiel('Jog_Fwd_Loop', { tempo: v2 / 5.6 }); else if (v2 > .5) F.spiel('Walk_Loop', { tempo: v2 / 1.7 }); else F.spiel('Idle_Loop'); if (F.akt && v2 > .5 && H.boden) F.akt.timeScale = v2 > 4.4 ? v2 / 5.6 : v2 / 1.7; }
     F.update(dt); F.root.updateMatrixWorld(true); const A = { root: F.rig, B: F.B };
-    if (!H.tot) { if (H.boden && H.dash <= 0) upright(A, 10, 6); if (H.move) { const t = H.move.t / H.move.d; applyMove(A, H.move.n, t, moveWeight(t), { id: H.move.id }); } else if (H.lade > .05) applyMove(A, 'halten', .5, Math.min(1, H.lade * 5), null); else if (H.parade > 0) applyMove(A, 'parade', .3, 1, null); else if (H.schild > .05) applyMove(A, 'schild', .5, H.schild, null); }
-    F.folge(); F.root.updateMatrixWorld(true); fl.update(dt, H); schwert.spitze.getWorldPosition(tip); schwert.fuss.getWorldPosition(base); spur.schiebe(base, tip, !!H.move && H.move.t / H.move.d < .82 && H.move.t / H.move.d > .12, dt);
+    if (!H.tot) { if (H.boden && H.dash <= 0) upright(A, 10, 6); if (H.move) { const t = H.move.t / H.move.d; applyMove(A, H.move.n, t, moveWeight(t), { id: H.move.id }); } else if (H.lade > .05) applyMove(A, 'halten', .5, Math.min(1, H.lade * 5), null); else if (H.zeigt > 0 && H.waffen.length && H.takt > -.7) applyMove(A, 'schuss', .5, Math.min(1, H.zeigt * 5), null); else if (H.parade > 0) applyMove(A, 'parade', .3, 1, null); else if (H.schild > .05) applyMove(A, 'schild', .5, H.schild, null); }
+    F.folge(); F.root.updateMatrixWorld(true); fl.update(dt, H); schwert.spitze.getWorldPosition(tip); schwert.fuss.getWorldPosition(base); H.fern.update(dt, kamW); spur.schiebe(base, tip, !!H.move && H.move.t / H.move.d < .82 && H.move.t / H.move.d > .12, dt);
   };
+  H.fern = baueFernkampf({ scene, FX, ton, H, welt }); H.kuenste = baueKuenste({ H, FX, ton, starte, folge: folgeHiebe, ziel });
+  H.lerneKunst = id => { const k = H.kuenste.name(id); if (!k || H.kunstKann.has(id) || H.punkte < k.preis) return false; H.punkte -= k.preis; H.kunstKann.add(id); return true; };
   return H;
 }

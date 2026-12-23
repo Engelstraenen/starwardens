@@ -1,6 +1,6 @@
 // Steuerung: Tastatur + Maus, Gamepad, Touch. Alle liefern dieselben Werte.
-const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', KeyT: 'technik', Escape: 'pause', KeyP: 'pause', Enter: 'ok' };
-const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'schild', 8: 'technik', 9: 'pause', 12: 'aktion' };
+const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', KeyT: 'technik', KeyX: 'kunst1', KeyC: 'kunst2', KeyV: 'feuer', KeyB: 'wechsel', Escape: 'pause', KeyP: 'pause', Enter: 'ok' };
+const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'feuer', 14: 'wechselz', 15: 'wechsel', 8: 'technik', 9: 'pause', 12: 'aktion' };
 export function eingabe(flaeche) {
   const I = { x: 0, y: 0, dx: 0, dy: 0, zoom: 0, an: {}, neu: {}, los: {}, art: 'tasten', aktiv: false };
   const T = new Set(), P = {}, touch = { x: 0, y: 0 };
@@ -32,7 +32,7 @@ export function eingabe(flaeche) {
     if (g) { const z = v => Math.abs(v) < .16 ? 0 : v; x += z(g.axes[0]); y -= z(g.axes[1]); const rx = z(g.axes[2] || 0), ry = z(g.axes[3] || 0); if (rx || ry || x || y) if (g.axes.some(v => Math.abs(v) > .3)) I.art = 'pad'; I.dx += rx * Math.abs(rx) * 1500 * dt; I.dy += ry * Math.abs(ry) * 950 * dt;
       // beide Schultertasten zusammen = Ahnenstufe
       const an = g.buttons.map(b => b.pressed); const ahnen = an[4] && an[5]; if (ahnen && !P.ahnen) druck('ahnen'); if (!ahnen && P.ahnen) frei('ahnen'); P.ahnen = ahnen;
-      an.forEach((v, i) => { const n = PAD[i]; if (!n || (ahnen && (i === 4 || i === 5))) return; if (v && !P[i]) { I.art = 'pad'; druck(n); } if (!v && P[i]) frei(n); P[i] = v; }); }
+      an.forEach((v, i) => { const n = an[4] && i === 2 ? 'kunst1' : an[4] && i === 3 ? 'kunst2' : PAD[i]; if (!n || (ahnen && (i === 4 || i === 5))) return; if (v && !P[i]) { I.art = 'pad'; druck(n); } if (!v && P[i]) { frei(n); if (i === 2) frei('kunst1'); if (i === 3) frei('kunst2'); if (i === 2 || i === 3) frei(PAD[i]); } P[i] = v; }); }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } I.x = x; I.y = y;
   };
   I.fertig = () => { I.neu = {}; I.los = {}; I.dx = I.dy = I.zoom = 0; };
