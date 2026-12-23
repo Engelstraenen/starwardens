@@ -82,10 +82,13 @@ export function baueFigur(name, o = {}) {
         diffuseColor.rgb *= .62+dKorn*.8; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.075,.04)*(.5+poren), dRost*.55); diffuseColor.rgb += vec3(.05,.047,.043)*smoothstep(.72,.8,kr); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor+(dKorn-.5)*.7+dRost*.3,.2,1.);');
   };
+  // Trefferblitz: für zwei, drei Bilder harte Silhouette, Lichtseite gleißend weiß, Schattenseite schwarz
+  const blitz = { value: 0 }, vorher = o.detail ? stoff.onBeforeCompile : null; stoff.onBeforeCompile = sh => { vorher?.(sh); sh.uniforms.uBlitz = blitz; sh.fragmentShader = 'uniform float uBlitz;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `if(uBlitz>.004){float lk=dot(normal,normalize(vec3(-.45,.5,.62)));float hl=smoothstep(.6,.68,lk+(dot(diffuseColor.rgb,vec3(.33))-.12)*1.1);outgoingLight=mix(outgoingLight,mix(vec3(.004),vec3(1.25,1.2,1.12),hl),uBlitz);}
+#include <opaque_fragment>`); }; stoff.customProgramCacheKey = () => 'figur-' + name + (o.detail ? 'D' : '');
   const netz = new THREE.SkinnedMesh(D.g, stoff); netz.castShadow = netz.receiveShadow = true; netz.frustumCulled = false; root.add(netz); root.updateMatrixWorld(true);
   netz.bind(new THREE.Skeleton(kn.map(n => G[n])), netz.matrixWorld);
   const mass = pos.hips.y / rp.hips.y, gw = {}; for (const n in G) gw[n] = new THREE.Quaternion();
-  const F = { name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
+  const F = { blitz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
   const clips = {};
   F.spiel = (n, { fade = .18, einmal = false, tempo = 1, neu = false } = {}) => {
     const a = clips[n] ||= mixer.clipAction(GLTF.animations.find(c => c.name === n)); a.timeScale = tempo;

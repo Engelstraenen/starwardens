@@ -33,6 +33,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     if (held.pos.distanceTo(o) < r) held.nimm(34 * Math.sqrt(G.haerte || 1), o, { schwer: true, art: 'rot' });
     for (const x of L) if (x !== g && !x.tot && x.art === 'legion' && x.z !== 'an' && x.z !== 'opfer' && x.pos.distanceTo(o) < r + .5) { x.hp -= 140; G.beiZahl?.(p.copy(x.pos).setY(x.pos.y + 1.5), 140, true); if (x.hp <= 0) stirb(x, q.copy(x.pos).sub(o).setY(0).normalize().clone()); else wanke(x, 1, 40); }
   }
+  const sq = V(), ra = V(), rq = new THREE.Quaternion();
   function schildWeg(g) { g.schild = 0; for (const s of g.F.aus.schild || []) s.visible = false; q.copy(g.pos).y += 1.2; FX.truemmer(q, 16, .9, 0x57504a, 8); FX.funken(q, 60, null, 10); FX.stopp(.08); ton('break'); g.z = 'treffer'; g.t = 0; g.lang = 1.3; g.F.sensor.scale.set(1, 1, 1); g.F.spiel('Hit_Chest', { einmal: true, fade: .05, neu: true }); }
   function brich(g) { g.haltung = 100; g.z = 'gebrochen'; g.t = 0; g.F.sensor.scale.set(1, 1, 1); g.F.spiel('Crouch_Idle_Loop', { fade: .12 }); q.copy(g.pos).y += 1.4; FX.funken(q, 40, null, 8); FX.licht(q, 0xffd9a0, 16, .2); ton('break'); G.beiHaltung?.(g); }
   const wanke = (g, lang, n) => { if (g.z === 'opfer' || g.z === 'gebrochen') return; g.haltung += n / (g.zw ? 2.2 : g.gr); if (g.haltung >= 100) return brich(g); g.z = 'treffer'; g.t = 0; g.lang = lang; g.F.sensor.scale.set(1, 1, 1); g.F.spiel('Hit_Chest', { einmal: true, fade: .05, neu: true }); };
@@ -91,7 +92,9 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     F.root.rotation.y = g.blick; const w = p.copy(g.pos).distanceTo(spieler); if (w < 45 || Math.random() < .3) { F.update(dt); const A = g.z === 'schlag' && g.A?.moves ? g.A : null;
       if (A) { let i = g.getan ? A.zeiten.length - 1 : g.nr; if (i > 0 && !g.getan && g.t < A.zeiten[i - 1] + .22) i--; const T = A.zeiten[i], n = A.moves[i], M = MOVES[n], vorl = Math.min(.75, T - (A.zeiten[i - 1] || 0)), u = g.t < T ? M.hit * (1 - (T - g.t) / vorl) : M.hit + (g.t - T) / .7 * (1 - M.hit); if (A.dreht && u > 0) F.root.rotation.y = g.blick + Math.min(1, u) * 6.283; if (u > 0 && u < 1) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, n, u, moveWeight(u), null); } }
       else if (g.schild > 0 && (g.z === 'steh' || g.z === 'schlag')) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, 'deckung', .5, 1, null); }
-      F.folge(); }
+      F.folge();
+      if (g.ruck > .01) {   // Oberkörper wird in Schlagrichtung weggerissen und federt zurück
+        const c = Math.cos(-g.blick), si = Math.sin(-g.blick), lx = g.rz.x * c + g.rz.z * si, lz = -g.rz.x * si + g.rz.z * c, a = g.ruck * .62; ra.set(lz, 0, -lx); for (const [b, m] of [['spine001', .3], ['spine002', .35], ['spine003', .35], ['head', -.55]]) F.G[b]?.quaternion.premultiply(rq.setFromAxisAngle(ra, a * m)); g.ruck *= Math.exp(-dt * 7.5); } else g.ruck = 0; }
   }
   // ---------- Mechs ----------
   const ANGRIFF = {
@@ -127,6 +130,14 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     F.update(dt); if (haltung) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, haltung[0], haltung[1], moveWeight(haltung[1]), null); } F.folge();
   }
   /** Treffer des Helden auf alle Gegner in Reichweite */
+  /** Ein Schwerttreffer, Schicht für Schicht: Blitz, Ruck im Körper, Schnittlinie, Glut, Staubdruck, Bildwucht */
+  function wucht(g, o, z, krit, n) {
+    const k = (o.schwer ? 1 : .42) + (krit ? .25 : 0) + (g.hp <= 0 ? .3 : 0); g.blitzT = Math.max(g.blitzT || 0, .05 + .06 * k); g.blitzK = (g.art === 'mech' ? .3 : o.schwer || krit || g.hp <= 0 ? 1 : .7) * (FX.ruhig ? .25 : 1); g.F.blitz.value = g.blitzK; g.ruck = Math.min(1.3, k) * (g.art === 'mech' ? .25 : g.zw ? .5 : 1); (g.rz ||= V()).copy(z);
+    if (!o.schnitt || n > 3) return; sq.copy(p); if (g.art !== 'mech') sq.addScaledVector(z, g.r * .6); FX.schnitt(sq, o.schnitt, k * (g.art === 'mech' ? 1.4 : 1), o.farbe); if (n > 1) return;
+    FX.wucht(sq, .3 + .6 * k, z); FX.stoss(.24 + .5 * k); if (k > .6) { FX.asche(sq, 10 + 14 * k); q.copy(g.pos).addScaledVector(z, .5); FX.staub(q, 7, 1.5, 0x9a8168, .5); } navigator.vibrate?.(o.schwer ? 28 : 11);
+  }
+  /** Läuft in Echtzeit, auch im Trefferstopp: Blitz klingt ab, getroffene Körper zittern */
+  G.echt = (dt, steht) => { for (const g of L) { if (g.blitzT > 0) { g.blitzT -= dt; g.F.blitz.value = g.blitzK * Math.min(1, Math.max(0, g.blitzT / .03)); } else if (g.F.blitz.value) g.F.blitz.value = 0; const h = g.F.G.hips.parent; if (g.ruck > .01) { const a = steht ? g.ruck * .055 : 0; if (g.art === 'mech' && !steht) g.ruck *= Math.exp(-dt * 7.5); h.position.set(Math.sin(performance.now() * .11) * a, 0, Math.cos(performance.now() * .13) * a); } else if (h.position.x) h.position.set(0, 0, 0); } };
   G.treffer = o => {
     let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer' || g.z === 'puppe' || (o.nur && o.nur !== g) || (o.einmal && g.einmal === o.einmal)) continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = o.nur ? 0 : e - g.r; if (d > o.r || (g.art === 'legion' && Math.abs(dy) > (g.luft ? 5 : 3.2))) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++; if (o.einmal) g.einmal = o.einmal; if (o.fern) z.copy(g.pos).sub(held.pos).setY(0).normalize();
       const krit = o.krit || Math.random() < .1 + (held.wert?.('krit') || 0); let s = o.schaden * (krit ? 1.6 : 1) * (held.hat('jaeger') && (g.luft || g.z === 'gebrochen' || diff(g.blick, Math.atan2(g.pos.x - held.pos.x, g.pos.z - held.pos.z)) < 1.1) ? 1.5 : 1) * R(.92, 1.08); p.copy(g.pos).addScaledVector(z, -g.r * .85); p.y = Math.max(o.pos.y + 1.15, g.pos.y + .9);
@@ -140,7 +151,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
         if (g.z === 'gebrochen') { /* kniet, wartet auf die Vollstreckung */ } else if (g.haltung >= 100 && !g.luft && !o.heb) brich(g);
         else if (o.leicht) { g.v.addScaledVector(z, .8); } else if (g.zw) { g.v.addScaledVector(z, o.schwer ? .8 : .2); } else if (!((g.schwer || g.rot || g.unik) && !o.schwer && !o.heb && g.z === 'schlag' && !g.getan)) { g.z = 'treffer'; g.t = 0; g.lang = o.taumel || (o.schwer ? .9 : .5); g.F.sensor.scale.set(1, 1, 1); g.F.spiel(Math.random() < .5 ? 'Hit_Chest' : 'Hit_Head', { einmal: true, fade: .04, neu: true }); g.v.addScaledVector(z, (o.zieh ? -o.zieh : o.stoss || 3) / g.gr);
           if (o.zieh && !g.fest) g.v.set(-z.x, 0, -z.z).multiplyScalar(Math.min(o.zieh, Math.hypot(g.pos.x - held.pos.x, g.pos.z - held.pos.z) * 3)); else if (o.heb && !g.schwer && !g.fest) { g.v.set(0, g.luft ? Math.min(o.heb, 4.5) : o.heb, 0); g.luft = true; } else if (o.luft && g.luft) { g.v.set(0, 4, 0); } else if (o.schwer) g.v.y = 4.5; } }
-      g.hp -= s; G.beiZahl?.(p, Math.round(s), krit, g.art === 'mech' && g.panzer > 0);
+      g.hp -= s; if (!o.fern && !o.leicht) wucht(g, o, z, krit, n); G.beiZahl?.(p, Math.round(s), krit, g.art === 'mech' && g.panzer > 0);
       if (g.hp <= 0) stirb(g, z); }
     return n;
   };

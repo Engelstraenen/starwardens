@@ -192,6 +192,8 @@ export function installSoftShadows(renderer, { blockers = 8, samples = 14 } = {}
 
 // ================================================================ 6 + 10. ATMOSPHÄRE: GTAO + volumetrisches Licht in EINEM halbaufgelösten Durchgang
 // Direkt nach dem RenderPass einhängen. sun = DirectionalLight mit Schatten → Lichtstrahlen im Dunst; lights() = Punktlichter mit Lichthof.
+/** Wucht eines Treffers: x, y = Bildpunkt des Einschlags (0..1), z = Stärke der Unschärfe zum Einschlag hin */
+export const WUCHT = { value: new THREE.Vector3(.5, .5, 0) };
 export class AtmospherePass extends Pass {
   constructor(composer, camera, sun, { scale = .5, steps = 12, slices = 2, aoSteps = 4, radius = .9, maxLights = 6, height = 3.5, noise = true } = {}) {
     super(); this.cam = camera; this.sun = sun; this.scale = scale; this.maxLights = maxLights; this.lights = []; this.sz = new THREE.Vector2();
@@ -227,10 +229,10 @@ export class AtmospherePass extends Pass {
         // --- Lichthof der Punktlichter: exaktes Integral entlang des Strahls ---
         for(int i=0;i<${maxLights};i++){if(lP[i].w<=0.)continue;vec3 q=ro-lP[i].xyz;float b=dot(rd,q),c=dot(q,q),s=inversesqrt(max(c-b*b,.03)),d=sqrt(max(c-b*b,0.));sc+=lC[i]*s*(atan((L+b)*s)-atan(b*s))*glow*.011*smoothstep(lP[i].w,0.,d);}
         gl_FragColor=vec4(sc,ao);}` });
-    this.cu = { tDiffuse: { value: null }, tA: { value: null }, tD: this.u.tD, hp: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, ao: { value: 1 }, vol: { value: 1 } };
+    this.cu = { tDiffuse: { value: null }, tA: { value: null }, tD: this.u.tD, hp: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, ao: { value: 1 }, vol: { value: 1 }, wu: WUCHT };
     this.comp = new THREE.ShaderMaterial({ uniforms: this.cu, vertexShader: vs, depthTest: false, depthWrite: false, fragmentShader: `
-      uniform sampler2D tDiffuse,tA,tD;uniform vec2 hp,nf;uniform float ao,vol;varying vec2 vUv;float lin(vec2 u){float z=texture2D(tD,u).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
-      void main(){vec4 c=texture2D(tDiffuse,vUv);float z=lin(vUv),w=0.;vec4 s=vec4(0.);vec2 kM=(floor(vUv/hp)+.5)*hp;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 u=kM+vec2(x,y)*hp;float k=1./(.02+max(0.,abs(lin(u)-z)/z-.02)*14.);s+=texture2D(tA,u)*k;w+=k;}s/=w;
+      uniform sampler2D tDiffuse,tA,tD;uniform vec2 hp,nf;uniform float ao,vol;uniform vec3 wu;varying vec2 vUv;float lin(vec2 u){float z=texture2D(tD,u).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
+      void main(){vec4 c=texture2D(tDiffuse,vUv);if(wu.z>.002){vec2 zu=(wu.xy-vUv)*wu.z*.22*smoothstep(.03,.4,distance(vUv,wu.xy));float ko=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);for(int i=1;i<8;i++)c+=texture2D(tDiffuse,vUv+zu*(float(i)-.5+ko*.8)/7.);c*=.125;c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.6,.1)))*.82,min(.55,wu.z*.6)*smoothstep(3.,1.,c.r));}float z=lin(vUv),w=0.;vec4 s=vec4(0.);vec2 kM=(floor(vUv/hp)+.5)*hp;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 u=kM+vec2(x,y)*hp;float k=1./(.02+max(0.,abs(lin(u)-z)/z-.02)*14.);s+=texture2D(tA,u)*k;w+=k;}s/=w;
       float l=dot(c.rgb,vec3(.3,.6,.1)),a=mix(1.,s.a,ao*(1.-smoothstep(.7,2.2,l)));
       c.rgb*=mix(vec3(a),vec3(1.),a*(1.-a)*.35);c.rgb+=s.rgb*vol;gl_FragColor=c;}` });
     this.q = new FullScreenQuad(this.calc); this.q2 = new FullScreenQuad(this.comp); this._v = new THREE.Vector3(); this.setSize(composer.renderTarget1.width, composer.renderTarget1.height);

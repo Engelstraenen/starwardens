@@ -271,13 +271,13 @@ function kamera(dt, t) {
   S.abst = klemm(S.abst + I.zoom * .5, 3.4, 9); const hoch = camera.aspect < 1, soll = S.abst * (boss ? 1.55 : 1) * (S.nah > 0 ? .6 : 1) * (H.gleitet ? 1.35 : 1) * (hoch ? 1.18 : 1); kd += (soll - kd) * (1 - Math.exp(-dt * 3.5));
   const cp = Math.cos(S.pitch), f = kStart.set(Math.sin(S.yaw) * cp, -Math.sin(S.pitch), Math.cos(S.yaw) * cp); kPos.copy(H.pos); kPos.y += 1.62; kZiel.x = kInit ? kZiel.x + (kPos.x - kZiel.x) * (1 - Math.exp(-dt * 16)) : kPos.x; kZiel.z = kInit ? kZiel.z + (kPos.z - kZiel.z) * (1 - Math.exp(-dt * 16)) : kPos.z; kZiel.y = kInit ? kZiel.y + (kPos.y - kZiel.y) * (1 - Math.exp(-dt * 9)) : kPos.y; kInit = true;
   const re = hoch ? 0 : .62; kPos.copy(kZiel); kPos.x -= Math.cos(S.yaw) * re; kPos.z += Math.sin(S.yaw) * re; let l = kd; for (let i = 1; i <= 8; i++) { const q = kd * i / 8, x = kPos.x - f.x * q, y = kPos.y - f.y * q, z = kPos.z - f.z * q; if (y < hoehe(x, z) + .35) { l = Math.max(1.3, kd * (i - 1) / 8); break; } }
-  camera.position.copy(kPos).addScaledVector(f, -l); camera.position.y = Math.max(camera.position.y, hoehe(camera.position.x, camera.position.z) + .4); W.stoss(camera.position, .3); kBlick.copy(camera.position).add(f); if (boss) kBlick.y += .13; wackeln(t); camera.lookAt(kBlick); const fz = 58 + (H.dash > 0 ? 7 : 0) + (H.gleitet ? 9 : 0) + (hoch ? 8 : 0) - (S.nah > 0 ? 9 : 0) - Math.min(1, H.lade) * 5; S.nah -= dt; camera.fov += (fz - camera.fov) * (1 - Math.exp(-dt * 7)); camera.updateProjectionMatrix();
+  camera.position.copy(kPos).addScaledVector(f, -l); camera.position.y = Math.max(camera.position.y, hoehe(camera.position.x, camera.position.z) + .4); W.stoss(camera.position, .3); kBlick.copy(camera.position).add(f); if (boss) kBlick.y += .13; wackeln(t); camera.lookAt(kBlick); const fz = 58 + (H.dash > 0 ? 7 : 0) + (H.gleitet ? 9 : 0) + (hoch ? 8 : 0) - (S.nah > 0 ? 9 : 0) - Math.min(1, H.lade) * 5; S.nah -= dt; S.fov = (S.fov || camera.fov) + (fz - (S.fov || camera.fov)) * (1 - Math.exp(-dt * 7)); camera.fov = S.fov - FX.zug * 6.5; camera.updateProjectionMatrix();
 }
 // Titelbild: Solaris von hinten, vor ihm ragt Gallows Jack aus dem Staub
 let titelMech = null;
 function titelBild() { const z = -50, x = mitte(z); titelMech = G.mech('jack', x - 2.5, z, 1, 1); titelMech.still = true; titelMech.auge.distance = 26; G.boss = null; }
 function titelKamera(t) { const hoch = camera.aspect < 1, w = Math.sin(t * .13), p = H.pos; camera.position.set(p.x + (hoch ? .5 : -1.9) + w * .35, p.y + .75 + Math.sin(t * .09) * .12, p.z + (hoch ? 5.6 : 4.4)); kBlick.set(p.x + (hoch ? .2 : -3.3) + w * .1, p.y + (hoch ? 5.4 : 4.2), p.z - 14); camera.fov = hoch ? 66 : 50; camera.updateProjectionMatrix(); camera.lookAt(kBlick); if (Math.random() < .3) FX.glut(kStart.set(p.x + Math.random() * 14 - 7, p.y + Math.random() * 2, p.z - 2 - Math.random() * 10), 1, 1, 0xd08a50); }
-const wackeln = t => { const r = FX.ruck * FX.ruck * .22; if (r > .0005) { camera.position.x += Math.sin(t * 71) * r; camera.position.y += Math.sin(t * 83 + 1) * r; camera.position.z += Math.sin(t * 67 + 2) * r; } };
+const wackeln = t => { camera.position.add(FX.kick); const r = FX.ruck * FX.ruck * .22; if (r > .0005) { camera.position.x += Math.sin(t * 71) * r; camera.position.y += Math.sin(t * 83 + 1) * r; camera.position.z += Math.sin(t * 67 + 2) * r; } };
 
 // ---------- Regeln je Kapitel ----------
 function regeln(dt) {
@@ -312,7 +312,7 @@ function anzeigen(dt) {
 let letzte = 0; const NICHTS = { x: 0, y: 0, an: {}, neu: {}, los: {} };
 function tick(dt, t) {
   I.lies(dt); if (S.lage === 'spiel' && !S.szene && !H.tot) { if (I.neu.pause) pause(); else if (I.neu.technik) technikTafel(); else if (I.neu.sichern) schnellSichern(); else if (I.neu.laden) schnellLaden(); }
-  let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } else if (FX.lupe > 0) { FX.lupe -= dt; d = dt * .34; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel') d = H.tot ? dt : 0; S.zeit += d;
+  FX.echt(dt, camera); G.echt(dt, FX.halt > 0); let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } else if (FX.lupe > 0) { FX.lupe -= dt; d = dt * .34; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel') d = H.tot ? dt : 0; S.zeit += d;
   if (S.szene) { const Z = S.szene; Z.t += dt; if ((I.neu.sprung || I.neu.ok || I.neu.schlag) && Z.t > .5) Z.t = 99; if (Z.t >= Z.s[Z.i][0]) { Z.t = 0; if (++Z.i >= Z.s.length) { S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); } else Z.s[Z.i][5]?.(); } }
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
   if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }

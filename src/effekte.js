@@ -1,6 +1,6 @@
 // Effekte nach Bibel: Funken, Staub, Druckwelle, Trümmer. Energie nur, wenn eine Farbe übergeben wird (Ahnenstufen).
 import * as THREE from 'three';
-import { energyFrag, noiseTex } from './kit/realism.js';
+import { energyFrag, noiseTex, WUCHT } from './kit/realism.js';
 import { hoehe } from './welt.js';
 const R = (a, b) => a + Math.random() * (b - a), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
 function scheibe(f) { const c = document.createElement('canvas'); c.width = c.height = 128; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
@@ -41,6 +41,28 @@ export function effekte(scene) {
       schiebe(a, b, an, dt) { U.t.value = performance.now() * .001 % 100; for (const o of h) o.a -= dt * 5.5; if (an) h.unshift({ a: 1, p: a.clone(), q: b.clone() }); while (h.length > maxN || (h.length && h[h.length - 1].a <= 0)) h.pop(); m.visible = h.length > 1; if (!m.visible) return;
         for (let i = 0; i < maxN; i++) { const o = h[Math.min(i, h.length - 1)]; pos.set([o.p.x, o.p.y, o.p.z, o.q.x, o.q.y, o.q.z], i * 6); const x = 1 - Math.max(0, o.a); uv.set([x, 0, x, 1], i * 4); } g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = true; } };
   };
+  // Schnittlinie: gleißender Strich quer durchs Ziel, reißt in der Mitte auf und verweht als Glut. Läuft in Echtzeit weiter, auch wenn das Spiel kurz steht
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, sg = new THREE.PlaneGeometry(1, 1, 1, 1), schnitte = Array.from({ length: 7 }, () => {
+    const m = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { tN: { value: noiseTex() }, a: { value: new THREE.Vector3() }, l: { value: 4 }, b: { value: .1 }, t: { value: 0 }, s: { value: 0 }, c: { value: new THREE.Color() }, k: { value: 1 } },
+      vertexShader: 'uniform vec3 a;uniform float l,b;varying vec2 p;void main(){p=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);vec3 d=(viewMatrix*vec4(a,0.)).xyz,n=normalize(cross(d,normalize(-c.xyz))+vec3(0.,1e-4,0.));c.xyz+=d*p.x*l*.5+n*p.y*b*6.;gl_Position=projectionMatrix*c;}',
+      fragmentShader: `uniform sampler2D tN;uniform float t,s,k;uniform vec3 c;varying vec2 p;void main(){
+        float x=abs(p.x),n=texture2D(tN,vec2(p.x*.9+s,s*3.+p.y*.05)).r,n2=texture2D(tN,vec2(p.x*2.3+s,p.y*.35+s)).r,auf=smoothstep(0.,.06,t+.02);
+        float spitz=pow(max(0.,1.-x*x),.55),y=abs(p.y)*6.,riss=smoothstep(.1,.24,t),luecke=smoothstep(riss*1.25-.22,riss*1.25,x+(n-.5)*.35),weiss=1.-smoothstep(.14,.27,t);
+        float kern=smoothstep(spitz,spitz*.45,y)*luecke,hof=exp(-y*1.15/max(spitz,.05))*.34*luecke;
+        float glut=smoothstep(.12,.24,t)*(1.-smoothstep(.3,.72,t)),fetz=smoothstep(1.,.86,x)*smoothstep(spitz*1.35+.02,.1,y+(n2-.5)*2.2)*smoothstep(t*1.15-.1,t*1.15+.12,n2+.12);
+        vec3 r=(c*4.6*kern+c*hof)*weiss*auf;float ga=fetz*glut;r+=(mix(vec3(.03,.014,.012),vec3(1.9,.3,.07),smoothstep(.56,.8,n2+n*.2-.08)))*ga;
+        gl_FragColor=vec4(r*k,clamp(kern*weiss*auf+ga*.75,0.,1.)*k);}` })); m.frustumCulled = false; m.renderOrder = 9; m.visible = false; scene.add(m); return m; }); let si = 0;
+  /** pos: Einschlag, dir: Richtung der Klinge, staerke 0..1.5, farbe: Ahnenstufe oder null für Stahl */
+  FX.schnitt = (pos, dir, staerke = 1, farbe = null) => { const m = schnitte[si = (si + 1) % schnitte.length], U = m.material.uniforms; m.position.copy(pos); U.a.value.copy(dir).normalize(); U.a.value.add(v.set(R(-.12, .12), R(.08, .3) * (Math.random() < .5 ? 1 : -1), R(-.12, .12))).normalize(); m.position.addScaledVector(U.a.value, R(-.12, .2) * staerke); U.l.value = 2.6 + 4.6 * staerke; U.b.value = .022 + .05 * staerke; U.t.value = 0; U.s.value = Math.random(); U.k.value = ruhig ? .45 : 1; U.c.value.set(farbe ?? 0xfff3df); m.visible = true;
+    for (const e of [1, -1]) for (let i = 0; i < 5 + 9 * staerke; i++) { const o = f[fi = (fi + 1) % FN]; o.p.copy(pos).addScaledVector(U.a.value, e * R(.1, .45) * U.l.value); o.v.copy(U.a.value).multiplyScalar(e * R(3, 13) * (.5 + staerke * .5)).add(v.set(R(-1.6, 1.6), R(-.4, 2.6), R(-1.6, 1.6))); o.l = o.d = R(.25, .85); o.c.set(farbe ?? 0xff9a48).multiplyScalar(R(1.6, 4.4)); o.g = R(2, 9); } };
+  /** Glutflocken, die nach dem Hieb in der Luft hängen */
+  FX.asche = (pos, n = 14) => { for (let i = 0; i < n; i++) { const o = f[fi = (fi + 1) % FN]; o.p.copy(pos).add(v.set(R(-.7, .7), R(-.5, .7), R(-.7, .7))); o.v.set(R(-1.5, 1.5), R(.1, 1.7), R(-1.5, 1.5)); o.l = o.d = R(.7, 1.6); o.c.set(0xff5a26).multiplyScalar(R(.7, 2.2)); o.g = -.35; } };
+  // Bildwucht: Unschärfe zum Einschlag hin, kurzer Zug der Kamera, Stoß in Schlagrichtung
+  const wo = new THREE.Vector3(); FX.zug = 0; FX.ruhig = ruhig; FX.kick = new THREE.Vector3();
+  FX.wucht = (pos, k, dir) => { if (ruhig) k *= .3; wo.copy(pos); WUCHT.value.z = Math.min(1.1, Math.max(WUCHT.value.z, k)); FX.zug = Math.min(1, Math.max(FX.zug, k)); if (dir) FX.kick.copy(dir).multiplyScalar(k * .16); };
+  /** In Echtzeit, nicht in Spielzeit: Schnittlinien und Bildwucht */
+  FX.echt = (dt, kam) => { for (const m of schnitte) if (m.visible) { const U = m.material.uniforms; U.t.value += dt; if (U.t.value > .74) m.visible = false; }
+    const z = WUCHT.value; z.z = z.z < .01 ? 0 : z.z * Math.exp(-dt * 11); FX.zug *= Math.exp(-dt * 9); FX.kick.multiplyScalar(Math.exp(-dt * 13)); if (z.z) { v.copy(wo).project(kam); if (v.z < 1) { z.x = Math.min(1.2, Math.max(-.2, v.x * .5 + .5)); z.y = Math.min(1.2, Math.max(-.2, v.y * .5 + .5)); } } };
   FX.stoss = k => { FX.ruck = Math.min(1.4, Math.max(FX.ruck, k)); }; FX.stopp = s => { FX.halt = Math.max(FX.halt, s); };
   FX.update = dt => {
     for (let i = 0; i < FN; i++) { const o = f[i], j = i * 6; if (o.l > 0) { o.l -= dt; o.v.y -= o.g * dt; o.p.addScaledVector(o.v, dt); const b = hoehe(o.p.x, o.p.z) + .03; if (o.p.y < b && o.v.y < 0) { o.p.y = b; o.v.y *= -.35; o.v.multiplyScalar(.6); } const k = Math.max(0, o.l / o.d); fp[j] = o.p.x; fp[j + 1] = o.p.y; fp[j + 2] = o.p.z; fp[j + 3] = o.p.x - o.v.x * .028; fp[j + 4] = o.p.y - o.v.y * .028; fp[j + 5] = o.p.z - o.v.z * .028; fc[j] = o.c.r * k; fc[j + 1] = o.c.g * k; fc[j + 2] = o.c.b * k; fc[j + 3] = fc[j + 4] = fc[j + 5] = 0; } else if (fp[j + 1] > -900) fp[j + 1] = fp[j + 4] = -999; }
