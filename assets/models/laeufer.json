@@ -1,0 +1,1 @@
+{"n": 9983, "mass": 2.1, "hoehe": 2.1, "teile": [["position", 0, 29949], ["uv", 59900, 19966], ["normal", 99832, 29949], ["gelenk", 129784, 39932], ["gewicht", 169716, 39932], ["index", 209648, 42000]], "gelenke": {"unten": [0.0, 0.0, 0.0], "oben": [0.0, 2.1, 0.0]}, "knochen": [["hips", "unten", "oben"]]}
