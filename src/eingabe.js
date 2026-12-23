@@ -1,6 +1,6 @@
 // Steuerung: Tastatur + Maus, Gamepad, Touch. Alle liefern dieselben Werte.
-const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', Escape: 'pause', KeyP: 'pause', Enter: 'ok' };
-const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'schild', 9: 'pause', 12: 'aktion' };
+const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', KeyT: 'technik', Escape: 'pause', KeyP: 'pause', Enter: 'ok' };
+const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'schild', 8: 'technik', 9: 'pause', 12: 'aktion' };
 export function eingabe(flaeche) {
   const I = { x: 0, y: 0, dx: 0, dy: 0, zoom: 0, an: {}, neu: {}, los: {}, art: 'tasten', aktiv: false };
   const T = new Set(), P = {}, touch = { x: 0, y: 0 };

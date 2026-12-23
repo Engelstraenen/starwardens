@@ -5,7 +5,7 @@ import { hoehe } from './welt.js';
 const R = (a, b) => a + Math.random() * (b - a), v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
 function scheibe(f) { const c = document.createElement('canvas'); c.width = c.height = 128; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export function effekte(scene) {
-  const FX = { ruck: 0, halt: 0 };
+  const FX = { ruck: 0, halt: 0, lupe: 0 };
   // Funken als kurze Striche in Flugrichtung
   const FN = 700, fp = new Float32Array(FN * 6), fc = new Float32Array(FN * 6), f = Array.from({ length: FN }, () => ({ l: 0, d: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), c: new THREE.Color(), g: 14 })), fg = new THREE.BufferGeometry(); let fi = 0;
   fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));

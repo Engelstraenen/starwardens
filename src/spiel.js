@@ -5,7 +5,7 @@ import { baueWelt, hoehe, himmel, mitte, ORT } from './welt.js';
 import { ladeSkelett, ladeFigur, stehend } from './figur.js';
 import { eingabe } from './eingabe.js';
 import { effekte } from './effekte.js';
-import { baueHeld, STUFEN, SPECIALS } from './held.js';
+import { baueHeld, STUFEN, SPECIALS, TECHNIK, LADEN } from './held.js';
 import { baueSchwert, baueFluegel } from './solaris_teile.js';
 import { baueGegner } from './gegner.js';
 import { AU, sfx } from './ton.js';
@@ -47,10 +47,41 @@ function beuteUpdate(dt) { for (let i = S.beute.length - 1; i >= 0; i--) { const
 G.beiTod = g => { S.besiegt++; if (g.art === 'legion') { H.gibXp(g.schwer ? 45 : 22); H.gibEnergie(8); beute(g.pos, g.schwer ? 4 : 2, Math.random() < .28 ? 1 : 0); } else if (g.typ === 'verdict') szeneSieg(); };
 G.beiBruch = g => { hinweis('Panzer gebrochen. Jetzt angreifen!', 3); };
 G.beiWarnung = x => { S.warnT = x.warn; };
-H.beiStufe = n => hinweis(`Stufe ${n}. Mehr Leben und Kraft.`);
+H.beiStufe = n => hinweis(`Stufe ${n}. Zwei Lernpunkte für neue Techniken (${taste('T', 'Ansicht-Taste', 'Pause')})`, 4);
 H.beiHitze = () => hinweis('Rechter Flügel überhitzt', 2); H.beiLeer = () => hinweis('Dafür braucht Solaris 50 Energie', 1.6);
 H.beiAhnen = (s, folge) => { if (s) ort(STUFEN[s].name, ['', 'Kleiner Kraftanteil', 'Halbe Kraft', 'Höchstens 12 Sekunden'][s]); if (folge) hinweis({ muede: 'Die Kraft weicht. Solaris ist erschöpft.', schwer: 'Arme schwer, Hiebe ungenau.', schwach: 'Alles verbraucht. Solaris ist geschwächt.' }[folge]); };
 H.beiTod = () => { S.tode++; setTimeout(() => tafel('Solaris fällt', 'Khepri braucht dich. Steh auf.', [['Weiter am letzten Lager', () => zurueck()]]), 1900); };
+
+// ---------- Kampfanzeige: Warnzeichen, Haltung, Kombofolge, Ladebalken ----------
+const feinde = Array.from({ length: 8 }, () => { const e = document.createElement('div'); e.className = 'feind'; e.innerHTML = '<i></i><b><u></u></b><b class="ha"><u></u></b>'; $('.zahlen').after(e); return e; });
+const spurE = $('.folge'), ladeE = $('.ladung'), ladeT = ladeE.querySelectorAll('i'), ladeU = ladeE.querySelector('span');
+const zeichen = k => k === 'D' ? '<i class="d"></i>' : `<i class="${k === 'L' ? 'l' : 's'}"></i>`;
+H.beiMeldung = (p, t) => { for (const x of zahlen) if (x.e.className === 'wort') { x.t = 9; x.e.style.opacity = 0; } const o = zahlen[zi = (zi + 1) % zahlen.length]; o.e.textContent = t; o.e.className = 'wort'; o.t = -.35; o.p.copy(p); o.x = -30; };
+H.beiTechnik = T => { spurE.classList.add('treffer'); clearTimeout(S.trefferT); S.trefferT = setTimeout(() => spurE.classList.remove('treffer'), 420); if (T.preis) neben('technik'); };
+H.beiVoll = g => { S.nah = g.art === 'mech' ? 0 : 1.15; neben('voll'); };
+function kampfAnzeige() {
+  let i = 0; for (const g of G.liste) { if (g.tot || g.z === 'an' || g.z === 'puppe' || i >= 8) continue; const mech = g.art === 'mech', nah = g.pos.distanceTo(H.pos) < (mech ? 60 : 17); if (!nah) continue; schirm(bild2.copy(g.pos).setY(g.pos.y + (mech ? Math.min(g.hoehe * .5, H.pos.y - g.pos.y + 7) : (g.hoehe || 2) + .35)), sp); if (!sp.v) continue; const e = feinde[i++], warnt = g.z === 'schlag' && !g.getan, reif = g.z === 'gebrochen' || (mech && g.z === 'taumel' && !g.zerlegt);
+    e.style.transform = `translate(${sp.x | 0}px,${sp.y | 0}px)`; const kls = 'feind an' + (mech ? ' mech' : '') + (reif ? ' reif' : warnt ? (g.rot ? ' rot' : ' gold') : ''); if (e.className !== kls) e.className = kls; if (!mech) { sk(e.children[1].firstChild, g.hp / g.hpMax); sk(e.children[2].firstChild, (g.haltung || 0) / 100); } }
+  for (; i < 8; i++) if (feinde[i].className !== 'feind') feinde[i].className = 'feind';
+  const f = H.comboZeit > 0 ? H.kette : ''; if (S.folge !== f) { S.folge = f; if (f) spurE.innerHTML = [...f].map(zeichen).join(''); } kl(spurE, 'an', !!f);
+  kl(ladeE, 'an', H.lade > .1); if (H.lade > 0) { let v = 0; LADEN.forEach((b, n) => { sk(ladeT[n], (H.lade - v) / (b - v)); v = b; }); tx(ladeU, ['Laden', 'Stufe I', 'Stufe II', 'Stufe III'][H.ladeStufe || 0]); kl(ladeE, 'voll', H.ladeStufe === 3); }
+}
+const bild2 = V();
+
+// ---------- Ziele ----------
+const HAUPT = [['markt', 'Den Markt von Khepri befreien'], ['hof', 'Das Gefangenenlager im Minenhof öffnen'], ['jack', 'Gallows Jack und Iron Verdict zu Fall bringen'], ['buch', 'Krails Frachtbuch sichern, den Beweis gegen ihn']];
+const NEBEN = { parade: ['Fünf Angriffe parieren', 5], geist: ['Dreimal im letzten Moment ausweichen', 3], voll: ['Fünf Gegner vollstrecken', 5], technik: ['Drei erlernte Techniken einsetzen', 3], serie: ['30 Treffer am Stück', 1] };
+S.haupt = {}; S.neben = {};
+function neben(n) { const [t, soll] = NEBEN[n], v = S.neben[n] || 0; if (v >= soll) return; S.neben[n] = v + 1; if (v + 1 === soll) { H.punkte++; ton('level'); hinweis(`Nebenziel geschafft: ${t}. +1 Lernpunkt`, 3.6); } }
+
+// ---------- Techniken ----------
+function technikTafel(zurueckZu = weiter) {
+  lage('tafel'); const T = $('.techniken'); T.hidden = false; const mal = () => {
+    T.querySelector('.punkte').textContent = `${H.punkte} ${H.punkte === 1 ? 'Lernpunkt' : 'Lernpunkte'}`;
+    T.querySelector('ul').replaceChildren(...TECHNIK.map(t => { const li = document.createElement('li'), hat = H.kann.has(t.id); li.className = hat ? 'hat' : H.punkte >= t.preis ? 'geht' : ''; li.innerHTML = `<span class="kette">${[...t.f].map(zeichen).join('')}</span><div><b>${t.name}</b><small>${t.text}</small></div>`; if (hat) { const e = document.createElement('em'); e.textContent = 'Gelernt'; li.append(e); } else { const b = document.createElement('button'); b.textContent = `Lernen (${t.preis})`; b.disabled = H.punkte < t.preis; b.onclick = () => { if (H.lerne(t.id)) { ton('equipW'); mal(); } }; li.append(b); } return li; }));
+  }; mal(); T.querySelector('.zu').onclick = () => { T.hidden = true; zurueckZu(); };
+}
+const pause = () => { tafel('Pause', '', [['Weiter', weiter], ['Techniken', () => technikTafel(pause), H.punkte ? `${H.punkte} Lernpunkte frei` : 'Kombos ansehen'], ['Ton umschalten', () => { AU.toggle(); weiter(); }], ['Zum letzten Lager', () => zurueck()]]); const l = document.createElement('ul'); l.className = 'ziele'; l.innerHTML = HAUPT.map(([k, t]) => `<li class="${S.haupt[k] ? 'ok' : ''}">${t}</li>`).join('') + Object.entries(NEBEN).map(([k, [t, n]]) => `<li class="neben ${(S.neben[k] || 0) >= n ? 'ok' : ''}">${t} <span>${Math.min(n, S.neben[k] || 0)}/${n}</span></li>`).join(''); $('.tafel p').replaceChildren(l); };
 
 // ---------- Tafel (Pause, Ausbau, Ende) ----------
 function tafel(t, text, wahl) { lage('tafel'); const T = $('.tafel'); T.hidden = false; T.children[0].textContent = t; T.children[1].textContent = text; const w = $('.wahl'); w.replaceChildren(...wahl.map(([n, f, klein, aus]) => { const b = document.createElement('button'); b.textContent = n; if (klein) { const s = document.createElement('small'); s.textContent = klein; b.append(s); } b.disabled = !!aus; b.onclick = () => { T.hidden = true; ton('equip'); f(); }; return b; })); w.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
@@ -58,7 +89,7 @@ const weiter = () => lage('spiel');
 function ausbau() {
   const k = 6 + H.klinge * 5, w = [['Klinge schärfen', () => { H.material -= k; H.klinge++; ton('equipW'); hinweis(`Eidbrecher +${H.klinge}`); weiter(); }, `${k} Schrott, +14 % Schaden`, H.material < k]];
   const frei = Object.keys(SPECIALS).filter(n => !H.slots.includes(n)); for (const n of frei.slice(0, 3)) w.push([SPECIALS[n].name, () => { H.slots[1] = H.slots[0]; H.slots[0] = n; slotsZeigen(); weiter(); }, SPECIALS[n].text]);
-  w.push(['Zurück', weiter]); tafel('Feldschmiede', `Du hast ${H.material} Schrott. Ein neues Special ersetzt das ältere der beiden.`, w);
+  w.push(['Techniken lernen', () => technikTafel(weiter), `${H.punkte} Lernpunkte`]); w.push(['Zurück', weiter]); tafel('Feldschmiede', `Du hast ${H.material} Schrott. Ein neues Special ersetzt das ältere der beiden.`, w);
 }
 const slotsZeigen = () => H.slots.forEach((n, i) => { UI.slots[i].children[1].textContent = SPECIALS[n].name; const b = document.querySelector(`[data-taste=special${i + 1}]`); b.textContent = SPECIALS[n].name.split(' ').at({ roar: -1, aurora: 0, bastion: 0, gravity: 0, orbital: 0 }[n] ?? 0); }); slotsZeigen();
 
@@ -66,12 +97,14 @@ const slotsZeigen = () => H.slots.forEach((n, i) => { UI.slots[i].children[1].te
 const bei = (z, dx = 0) => { const x = mitte(z) + dx; return V(x, hoehe(x, z), z); };
 function welle(liste, danach) { S.wellen = { liste, i: 0, danach }; naechsteWelle(); }
 function naechsteWelle() { const w = S.wellen, z = w.liste[w.i++]; for (const [dx, zz, o] of z) G.legion(mitte(zz) + dx, zz, o); AU.setMood?.('combat'); }
+/** Kurze Hinweise im ersten Kampf, einer nach dem anderen */
+function kampfTipps() { const T = [[.5, 'Leicht und schwer mischen: jede Folge gibt einen anderen Hieb'], [9, `${taste('Rechtsklick', 'Y', 'Schwer')} halten lädt in drei Stufen`], [18, `Goldenes Zeichen: kurz ${taste('F', 'LB', 'Parade')} antippen und zurückschlagen`], [27, `Rotes Zeichen: mit ${taste('Umschalt', 'B', 'Dash')} ausweichen`], [38, 'Kniet ein Gegner, beendet der nächste Hieb den Kampf']]; T.forEach(([t, x]) => setTimeout(() => { if (S.phase === 'marktKampf' && S.lage === 'spiel') hinweis(x, 5.5); }, t * 1000)); }
 const lager = p => { S.punkt = { phase: S.phase, p: p.clone(), blick: H.blick }; H.hp = Math.max(H.hp, H.hpMax * .8); };
 const KAP = {
   markt() { S.phase = 'markt'; AU.setMood?.('explore'); auftrag('Zum Markt von Khepri', bei(ORT.markt[1] + 8)); ort('Khepri', 'Minen, Staubzüge, Wasserhandel'); lager(H.pos); },
-  marktKampf() { S.phase = 'marktKampf'; rede('Solaris', 'Nulllegion. Mitten zwischen den Zelten.'); auftrag('Markt befreien', null); welle([[[-4, -52], [4, -54], [0, -60]], [[-7, -50], [6, -58], [0, -64], [9, -66, { schuetze: true }]]], () => { H.ahnenFrei = 1; KAP.bruecke(); }); },
+  marktKampf() { S.phase = 'marktKampf'; rede('Solaris', 'Nulllegion. Mitten zwischen den Zelten.'); auftrag('Markt befreien', null); welle([[[-4, -52], [4, -54], [0, -60]], [[-7, -50], [6, -58], [0, -64], [9, -66, { schuetze: true }]], [[-5, -50], [5, -50], [-8, -60], [8, -60], [0, -66, { schwer: true }]]], () => { H.ahnenFrei = 1; S.haupt.markt = 1; H.punkte++; G.druck = 4; KAP.bruecke(); }); kampfTipps(); },
   bruecke() { S.phase = 'bruecke'; AU.setMood?.('explore'); rede('Marktfrau', 'Krail hat die Brücke gesprengt. Drüben halten sie unsere Leute fest.', 4.6); auftrag('Schlucht überqueren', bei(ORT.drueben - 3)); lager(bei(-78)); },
-  hof() { S.phase = 'hof'; ort('Minenhof', 'Krails Beschlagnahmelager'); lager(H.pos); auftrag('Minenhof sichern', null); welle([[[-6, -205], [6, -207], [0, -214], [-11, -222, { schuetze: true }]], [[0, -216, { schwer: true }], [-8, -212], [8, -212], [11, -226, { schuetze: true }], [-11, -226, { schuetze: true }]]], () => { AU.setMood?.('explore'); S.phase = 'schmiede'; S.schmiede = bei(-236, 7); H.heile(999); lager(bei(-232)); rede('Solaris', 'Das Tor führt zu Krail.'); auftrag('Durch das Tor zur Arena', bei(ORT.tor)); }); },
+  hof() { S.phase = 'hof'; ort('Minenhof', 'Krails Beschlagnahmelager'); lager(H.pos); auftrag('Minenhof sichern', null); welle([[[-6, -205], [6, -207], [0, -214], [-11, -222, { schuetze: true }]], [[0, -216, { schwer: true }], [-8, -212], [8, -212], [11, -226, { schuetze: true }], [-11, -226, { schuetze: true }]]], () => { AU.setMood?.('explore'); S.haupt.hof = 1; H.punkte++; S.phase = 'schmiede'; S.schmiede = bei(-236, 7); H.heile(999); lager(bei(-232)); rede('Solaris', 'Das Tor führt zu Krail.'); auftrag('Durch das Tor zur Arena', bei(ORT.tor)); }); },
   arena() { szeneJack(); },
 };
 function zurueck() { G.leeren(); S.beute.forEach(b => scene.remove(b.m)); S.beute.length = 0; $('.blende').classList.add('zu'); setTimeout(() => { const p = S.punkt; Object.assign(H, { hp: H.hpMax, tot: false, move: null, hitze: 0, ueberhitzt: 0, rest: 0, folge: '', starr: 0, en: Math.max(H.en, 50), sturz: 0 }); H.pos.copy(p.p); H.v.set(0, 0, 0); H.F.spiel('Idle_Loop', { fade: 0 }); S.wellen = null; UI.boss.classList.remove('an'); lage('spiel'); if (p.phase === 'arena') szeneJack(true); else if (p.phase === 'verdict') szeneVerdict(true); else if (p.phase === 'schmiede') { S.phase = 'schmiede'; auftrag('Durch das Tor zur Arena', bei(ORT.tor)); } else KAP[p.phase === 'marktKampf' ? 'markt' : p.phase](); $('.blende').classList.remove('zu'); }, 650); }
@@ -80,9 +113,26 @@ function zurueck() { G.leeren(); S.beute.forEach(b => scene.remove(b.m)); S.beut
 const Am = V(mitte(ORT.arena[1]) + ORT.arena[0], 0, ORT.arena[1]); Am.y = hoehe(Am.x, Am.z);
 /** Kamerafahrt aus Schnitten: [Dauer, von, bis, Blick von, Blick bis, Aktion] */
 function szene(schnitte, ende) { S.szene = { s: schnitte, i: 0, t: 0, ende }; body.classList.add('kino'); I.loslassen(); H.v.set(0, 0, 0); schnitte[0][5]?.(); }
+/** Vorgeschichte und Auftrag, vor dem ersten Schritt */
+function szeneVorgeschichte(ende) {
+  const p = H.pos.clone(), h = (x, z, y) => V(mitte(z) + x, hoehe(mitte(z) + x, z) + y, z), sag = (t, d) => () => rede('', t, d - .3);
+  for (const [x, z] of [[-5, -206], [-1.7, -207], [1.7, -207], [5, -206], [-3.4, -210], [0, -210], [3.4, -210]]) { const g = G.legion(mitte(z) + x, z); g.pos.y = hoehe(g.pos.x, z); g.v.set(0, 0, 0); g.z = 'puppe'; g.blick = 0; }
+  const j = G.mech('jack', Am.x, Am.z - 6, 1500, 700); j.still = true; G.boss = null; AU.setMood?.('explore'); S.phase = 'vor';
+  const nah = (a, r, y, by = 1.35) => [V(p.x + Math.sin(a) * r, p.y + y, p.z + Math.cos(a) * r), by];
+  const [n1] = nah(2.2, 3.4, 1.1), [n2] = nah(2.75, 2.5, 1.55), auge = p.clone().setY(p.y + 1.6), [k1] = nah(3.9, 2.2, .7), [k2] = nah(3.5, 1.9, 1), hand = p.clone().setY(p.y + 1);
+  szene([
+    [6.4, h(-10, -92, 16), h(4, -104, 22), h(0, -170, 6), h(0, -190, 14), sag('Vor zwölf Jahren riss Varkon das Sternennetz an sich. Der Ring über Auralis brach, und er gab anderen die Schuld.', 6.4)],
+    [6.2, n1, n2, auge, auge, sag('Solaris war siebzehn. Er sollte ein Tor schließen, hinter dem noch Familien standen. Er hielt es offen.', 6.2)],
+    [5.6, k1, k2, hand, hand, sag('Sein Ausbilder Irian half ihm und starb. Geblieben ist dessen Klinge: Eidbrecher.', 5.6)],
+    [6, h(-9, -26, 3), h(5, -34, 4.6), h(0, -56, 2), h(0, -62, 3), sag('Zwölf Jahre später, Khepri. Die Stadt lebt vom Wasserhandel. Marshal Krail beschlagnahmt die Staubzüge und nimmt Geiseln.', 6)],
+    [5.4, h(-7, -196, 1.3), h(6, -197, 1.9), h(0, -208, 1.5), h(0, -208, 1.5), sag('Seine Nulllegion bewacht das Lager im Minenhof. Automaten ohne Fragen und ohne Zweifel.', 5.4)],
+    [5.4, V(Am.x + 9, Am.y + 1.2, Am.z + 20), V(Am.x + 4, Am.y + 2, Am.z + 15), V(Am.x, Am.y + 6, Am.z - 6), V(Am.x, Am.y + 17, Am.z - 6), sag('Dahinter steht Gallows Jack. Vierundzwanzig Meter Stahl und Fangseile.', 5.4)],
+    [6.6, V(p.x + 1.6, p.y + 1.2, p.z + 5.4), V(p.x + .9, p.y + 1.9, p.z + 4.6), V(p.x, p.y + 1.7, p.z - 8), V(p.x, p.y + 2, p.z - 8), sag('Befreie den Markt. Öffne das Lager. Und hol Krails Frachtbuch, denn ohne Beweis kauft er sich wieder frei.', 6.6)],
+  ], () => { G.leeren(); UI.rede.classList.remove('an'); ende(); });
+}
 function szeneJack(kurz) {
   S.phase = 'arena'; G.leeren(); H.pos.copy(Am).z += 34; H.pos.y = hoehe(H.pos.x, H.pos.z); H.blick = Math.PI; lager(H.pos); auftrag('Gallows Jack aufhalten', null);
-  const g = G.mech('jack', Am.x, Am.z - 16, 1500, 700); g.still = true; bossleiste(g); AU.setMood?.('boss'); const a = Am, los = () => { g.still = false; g.warte = 1; S.yaw = Math.PI; hinweis('Erst den Panzer brechen, dann die Struktur treffen', 4.5); };
+  const g = G.mech('jack', Am.x, Am.z - 16, 2200, 950); g.still = true; bossleiste(g); AU.setMood?.('boss'); const a = Am, los = () => { g.still = false; g.warte = 1; S.yaw = Math.PI; hinweis('Erst den Panzer brechen, dann die Struktur treffen', 4.5); };
   if (kurz) return los();
   szene([
     [3.4, V(a.x + 9, a.y + 1.4, a.z + 2), V(a.x + 6, a.y + 1.8, a.z - 1), V(a.x, a.y + 2, a.z - 16), V(a.x, a.y + 11, a.z - 16), () => { rede('Krail', 'Khepri lebt von meinen Zügen. Ich entscheide, wer trinkt.', 3.3); }],
@@ -92,13 +142,14 @@ function szeneJack(kurz) {
 }
 function szeneVerdict(kurz) {
   const alt = G.boss, p = alt?.typ === 'jack' ? alt.pos.clone() : V(Am.x, Am.y, Am.z - 14), blick = alt?.blick || 0; S.phase = 'verdict'; if (alt) { alt.still = true; alt.unverwundbar = true; }
-  const tausch = () => { G.leeren(); const g = G.mech('verdict', p.x, p.z, 2250, 1000); g.blick = blick; g.still = true; bossleiste(g); auftrag('Iron Verdict aufhalten', null); ton('boss'); FX.stoss(1.4); for (let i = 0; i < 5; i++) FX.staub(p.clone().setY(p.y + i * 4), 12, 5, 0x6e5f50, .8); FX.welle(p, 30, 1.2); FX.truemmer(p.clone().setY(p.y + 12), 60, 4, 0x3c342c, 14); };
+  const tausch = () => { G.leeren(); const g = G.mech('verdict', p.x, p.z, 3300, 1350); g.blick = blick; g.still = true; bossleiste(g); auftrag('Iron Verdict aufhalten', null); ton('boss'); FX.stoss(1.4); for (let i = 0; i < 5; i++) FX.staub(p.clone().setY(p.y + i * 4), 12, 5, 0x6e5f50, .8); FX.welle(p, 30, 1.2); FX.truemmer(p.clone().setY(p.y + 12), 60, 4, 0x3c342c, 14); };
   const los = () => { G.boss.still = false; G.boss.warte = 1.4; H.ahnenFrei = 2; H.en = Math.max(H.en, 60); H.heile(H.hpMax * .35); lager(H.pos); S.punkt.p.copy(Am).z += 34; S.punkt.p.y = hoehe(S.punkt.p.x, S.punkt.p.z); hinweis('Iron Verdict dreht langsam. Bleib in seinem Rücken und spring über die Bodenwelle.', 5); };
   if (kurz) { tausch(); return los(); }
   const u = V(Math.sin(blick), 0, Math.cos(blick)), s = V(u.z, 0, -u.x), k = (v, h, r) => p.clone().addScaledVector(u, v).addScaledVector(s, r).setY(p.y + h);
   szene([[2.4, k(26, 6, 10), k(23, 8, 8), k(0, 12, 0), k(0, 12, 0), () => { rede('Krail', 'Genug. Verdict. Mantel schließen.', 2.6); ton('gate'); for (let i = 0; i < 4; i++) FX.staub(p.clone().setY(p.y + i * 5), 9, 4, 0x6e5f50, .7); }], [3.2, k(33, 3, -13), k(30, 5, -9), k(0, 10, 0), k(0, 12, 0), () => { body.classList.add('bosszeigt'); tausch(); }]], los);
 }
 function szeneSieg() {
+  S.haupt.jack = 1;
   const p = G.boss.pos.clone(); S.phase = 'sieg'; AU.setMood?.('win'); FX.halt = .25; const u = H.pos.clone().sub(p).setY(0).normalize(); let n = 0; const knall = setInterval(() => { const q = p.clone().add(V(Math.random() * 10 - 5, 3 + Math.random() * 13, Math.random() * 10 - 5)); FX.funken(q, 60, null, 14); FX.licht(q, 0xffa050, 300, .3); FX.staub(q, 5, 3.4, 0x4a4038, .8); FX.stoss(.6); ton('slam'); if (++n > 7) clearInterval(knall); }, 420);
   szene([[4.2, p.clone().addScaledVector(u, 34).setY(p.y + 4), p.clone().addScaledVector(u, 30).setY(p.y + 7), p.clone().setY(p.y + 11), p.clone().setY(p.y + 5)]], () => { UI.boss.classList.remove('an'); rede('Krail', 'Ohne Beweise glaubt dir niemand, Löwe.', 3.6); const b = p.clone().addScaledVector(u, 9); b.y = hoehe(b.x, b.z); S.buch = buch(b); auftrag('Krails Frachtbuch sichern', b); });
 }
@@ -111,23 +162,27 @@ function szeneSieg() {
   const li = new THREE.PointLight(0xff8a3a, 26, 12, 1.8); li.position.set(0, 1.5, .3); g.add(li); g.position.copy(p); g.rotation.y = -.5; scene.add(g);
 }
 function buch(p) { const g = new THREE.Group(), l = new THREE.MeshStandardMaterial({ color: 0x3a2018, roughness: .8 }), s = new THREE.MeshStandardMaterial({ color: 0xb9a98c, roughness: .95 }), b = (w, h, d, m, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.castShadow = true; g.add(o); }; b(.62, .05, .84, l, .03); b(.56, .12, .78, s, .11); b(.62, .05, .84, l, .19); const li = new THREE.PointLight(0xffc88a, 9, 7, 1.8); li.position.y = 1; g.add(li); g.position.copy(p); g.rotation.set(.05, .6, .04); scene.add(g); return g; }
-function ende() { const m = Math.floor(S.spielzeit / 60), s = String(Math.floor(S.spielzeit % 60)).padStart(2, '0'); tafel('Khepri atmet auf', `Das Frachtbuch belegt jede Geisel und jeden gestohlenen Staubzug. Zeit ${m}:${s}, ${S.besiegt} Gegner, Stufe ${H.stufe}, ${S.tode === 1 ? 'ein Sturz' : S.tode + ' Stürze'}.`, [['Noch einmal', () => location.reload()]]); }
+function ende() { S.haupt.buch = 1; const m = Math.floor(S.spielzeit / 60), s = String(Math.floor(S.spielzeit % 60)).padStart(2, '0'); tafel('Khepri atmet auf', `Das Frachtbuch belegt jede Geisel und jeden gestohlenen Staubzug. Zeit ${m}:${s}, ${S.besiegt} Gegner, Stufe ${H.stufe}, ${S.tode === 1 ? 'ein Sturz' : S.tode + ' Stürze'}.`, [['Noch einmal', () => location.reload()]]); }
 function bossleiste(g) { UI.boss.querySelector('h2').textContent = g.name; S.fuell = 1; UI.boss.classList.add('an'); }
 
 // ---------- Kamera ----------
 const kZiel = V(), kPos = V(), kBlick = V(), kStart = V(); let kd = 5.2, kInit = false;
 function kamera(dt, t) {
   const Z = S.szene; if (Z) { const c = Z.s[Z.i], u = Math.min(1, Z.t / c[0]), e = u * u * (3 - 2 * u); camera.position.lerpVectors(c[1], c[2], e); kBlick.lerpVectors(c[3], c[4], e); camera.position.y = Math.max(camera.position.y, hoehe(camera.position.x, camera.position.z) + .6); wackeln(t); camera.lookAt(kBlick); camera.fov += (46 - camera.fov) * .2; camera.updateProjectionMatrix(); kInit = false; return; }
-  if (S.lage === 'menue' || S.lage === 'laden') { const a = H.blick + .5 + Math.sin(t * .1) * .08, r = V(Math.cos(a), 0, -Math.sin(a)); kBlick.copy(H.pos).y += 1.42; camera.position.set(H.pos.x + Math.sin(a) * 3.5, H.pos.y + 1.1, H.pos.z + Math.cos(a) * 3.5); const hoch = camera.aspect < 1; camera.fov = hoch ? 62 : 40; camera.updateProjectionMatrix(); kBlick.addScaledVector(r, hoch ? 0 : -.95); kBlick.y += hoch ? -.5 : 0; camera.lookAt(kBlick); return; }
+  if (S.lage === 'menue' || S.lage === 'laden') { titelKamera(t); return; }
   const boss = G.boss && !G.boss.tot, em = I.art === 'touch' ? .0036 : .0024; S.yaw -= I.dx * em; S.pitch = klemm(S.pitch + I.dy * em * .8, boss ? -.42 : -.3, .95);
   if (I.neu.ziel) { S.fest = S.fest ? null : H.naechster(40, 4); } if (S.fest && (S.fest.tot || S.fest.pos.distanceTo(H.pos) > 48)) S.fest = null;
   if (S.fest) { const a = Math.atan2(S.fest.pos.x - H.pos.x, S.fest.pos.z - H.pos.z); let d = (a - S.yaw) % 6.283; if (d > Math.PI) d -= 6.283; if (d < -Math.PI) d += 6.283; S.yaw += d * (1 - Math.exp(-dt * 6)); }
   else if (I.x && Math.abs(I.dx) < 1) S.yaw -= I.x * dt * (I.art === 'touch' ? .9 : .5);
-  S.abst = klemm(S.abst + I.zoom * .5, 3.4, 9); const hoch = camera.aspect < 1, soll = S.abst * (boss ? 1.55 : 1) * (H.gleitet ? 1.35 : 1) * (hoch ? 1.18 : 1); kd += (soll - kd) * (1 - Math.exp(-dt * 3.5));
+  S.abst = klemm(S.abst + I.zoom * .5, 3.4, 9); const hoch = camera.aspect < 1, soll = S.abst * (boss ? 1.55 : 1) * (S.nah > 0 ? .6 : 1) * (H.gleitet ? 1.35 : 1) * (hoch ? 1.18 : 1); kd += (soll - kd) * (1 - Math.exp(-dt * 3.5));
   const cp = Math.cos(S.pitch), f = kStart.set(Math.sin(S.yaw) * cp, -Math.sin(S.pitch), Math.cos(S.yaw) * cp); kPos.copy(H.pos); kPos.y += 1.62; kZiel.x = kInit ? kZiel.x + (kPos.x - kZiel.x) * (1 - Math.exp(-dt * 16)) : kPos.x; kZiel.z = kInit ? kZiel.z + (kPos.z - kZiel.z) * (1 - Math.exp(-dt * 16)) : kPos.z; kZiel.y = kInit ? kZiel.y + (kPos.y - kZiel.y) * (1 - Math.exp(-dt * 9)) : kPos.y; kInit = true;
   const re = hoch ? 0 : .62; kPos.copy(kZiel); kPos.x -= Math.cos(S.yaw) * re; kPos.z += Math.sin(S.yaw) * re; let l = kd; for (let i = 1; i <= 8; i++) { const q = kd * i / 8, x = kPos.x - f.x * q, y = kPos.y - f.y * q, z = kPos.z - f.z * q; if (y < hoehe(x, z) + .35) { l = Math.max(1.3, kd * (i - 1) / 8); break; } }
-  camera.position.copy(kPos).addScaledVector(f, -l); camera.position.y = Math.max(camera.position.y, hoehe(camera.position.x, camera.position.z) + .4); W.stoss(camera.position, .3); kBlick.copy(camera.position).add(f); if (boss) kBlick.y += .13; wackeln(t); camera.lookAt(kBlick); const fz = 58 + (H.dash > 0 ? 7 : 0) + (H.gleitet ? 9 : 0) + (hoch ? 8 : 0); camera.fov += (fz - camera.fov) * (1 - Math.exp(-dt * 7)); camera.updateProjectionMatrix();
+  camera.position.copy(kPos).addScaledVector(f, -l); camera.position.y = Math.max(camera.position.y, hoehe(camera.position.x, camera.position.z) + .4); W.stoss(camera.position, .3); kBlick.copy(camera.position).add(f); if (boss) kBlick.y += .13; wackeln(t); camera.lookAt(kBlick); const fz = 58 + (H.dash > 0 ? 7 : 0) + (H.gleitet ? 9 : 0) + (hoch ? 8 : 0) - (S.nah > 0 ? 9 : 0) - Math.min(1, H.lade) * 5; S.nah -= dt; camera.fov += (fz - camera.fov) * (1 - Math.exp(-dt * 7)); camera.updateProjectionMatrix();
 }
+// Titelbild: Solaris von hinten, vor ihm ragt Gallows Jack aus dem Staub
+let titelMech = null;
+function titelBild() { const z = -50, x = mitte(z); titelMech = G.mech('jack', x - 2.5, z, 1, 1); titelMech.still = true; titelMech.auge.distance = 26; G.boss = null; }
+function titelKamera(t) { const hoch = camera.aspect < 1, w = Math.sin(t * .13), p = H.pos; camera.position.set(p.x + (hoch ? .5 : -1.9) + w * .35, p.y + .75 + Math.sin(t * .09) * .12, p.z + (hoch ? 5.6 : 4.4)); kBlick.set(p.x + (hoch ? .2 : -3.3) + w * .1, p.y + (hoch ? 5.4 : 4.2), p.z - 14); camera.fov = hoch ? 66 : 50; camera.updateProjectionMatrix(); camera.lookAt(kBlick); if (Math.random() < .3) FX.glut(kStart.set(p.x + Math.random() * 14 - 7, p.y + Math.random() * 2, p.z - 2 - Math.random() * 10), 1, 1, 0xd08a50); }
 const wackeln = t => { const r = FX.ruck * FX.ruck * .22; if (r > .0005) { camera.position.x += Math.sin(t * 71) * r; camera.position.y += Math.sin(t * 83 + 1) * r; camera.position.z += Math.sin(t * 67 + 2) * r; } };
 
 // ---------- Regeln je Kapitel ----------
@@ -143,13 +198,13 @@ function regeln(dt) {
   // Grenzen: während der Kämpfe bleibt der Kampfplatz geschlossen
   const zu = S.phase === 'marktKampf' ? [-30, -84] : S.phase === 'hof' ? [-168, -256] : S.phase === 'bruecke' || S.phase === 'markt' ? [2, -400] : null; if (zu) { p.z = klemm(p.z, zu[1], zu[0]); } if (S.phase === 'hof' || S.phase === 'marktKampf') p.x = klemm(p.x, mitte(z) - 26, mitte(z) + 26);
   if (G.boss || S.phase === 'sieg') { bild.copy(p).sub(Am).setY(0); const l = bild.length(), r = ORT.arenaR - 6; if (l > r) { p.x = Am.x + bild.x / l * r; p.z = Am.z + bild.z / l * r; } }
-  const g = G.boss; if (g && !g.tot && !g.still) { if (g.typ === 'jack' && g.hp < g.hpMax * .4) return szeneVerdict(); if (g.typ === 'verdict' && g.hp < g.hpMax * .38 && H.ahnenFrei < 3) { H.ahnenFrei = 3; H.en = 100; rede('Solaris', 'Ihr wolltet das Erbe sehen.', 3); }
+  const g = G.boss; if (g && !g.tot && !g.still && !H.riese) { if (g.typ === 'jack' && g.hp < g.hpMax * .4) return szeneVerdict(); if (g.typ === 'verdict' && g.hp < g.hpMax * .38 && H.ahnenFrei < 3) { H.ahnenFrei = 3; H.en = 100; rede('Solaris', 'Ihr wolltet das Erbe sehen.', 3); }
     if (H.ahnen < H.ahnenFrei && H.en >= 100 && !S.ahnT) { S.ahnT = 1; hinweis(`${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[H.ahnen + 1].name}`, 4); } if (H.en < 100) S.ahnT = 0; }
 }
 function anzeigen(dt) {
   sk(UI.hp, H.hp / H.hpMax); sk(UI.hpu, H.hp / H.hpMax); sk(UI.en, H.en / 100); kl(body, 'knapp', H.hp < H.hpMax * .3); AU.setLow?.(H.hp < H.hpMax * .3 && !H.tot && S.lage === 'spiel'); kl(UI.held, 'voll', H.en >= 100); tx(UI.stufe, H.stufe); tx(UI.mat, H.material);
   tx(UI.ahnen, H.ahnen ? `${STUFEN[H.ahnen].name} ${Math.ceil(H.ahnenZeit)} s` : H.folge ? { muede: 'Erschöpft', schwer: 'Schwere Arme', schwach: 'Geschwächt' }[H.folge] : H.en >= 100 && H.ahnenFrei ? `${taste('R', 'LB + RB', 'Ahnen')}: ${STUFEN[1].name}` : '');
-  kl(UI.hitze, 'an', H.hitze > .02); kl(UI.hitze, 'heiss', H.ueberhitzt > 0); sk(UI.hi, H.hitze); UI.slots.forEach(e => kl(e, 'da', H.en >= 50)); kl(UI.za, 'an', H.zaehler > 2); if (H.zaehler) tx(UI.zab, H.zaehler);
+  kl(UI.hitze, 'an', H.hitze > .02); kl(UI.hitze, 'heiss', H.ueberhitzt > 0); sk(UI.hi, H.hitze); UI.slots.forEach(e => kl(e, 'da', H.en >= 50)); kl(UI.za, 'an', H.zaehler > 2); if (H.zaehler) tx(UI.zab, H.zaehler); if (H.zaehler >= 30) neben('serie'); kampfAnzeige();
   const g = G.boss; if (g) { S.fuell = Math.min(1, (S.fuell ?? 1) + dt * .5); const [r, l] = UI.boss.querySelectorAll('i'), u = UI.boss.querySelector('u'); sk(r, g.panzer / g.panzerMax * S.fuell); sk(l, g.hp / g.hpMax * S.fuell); sk(u, g.hp / g.hpMax * S.fuell); tx(UI.boss.lastElementChild, g.z === 'taumel' ? 'Taumelt' : g.z === 'schlag' && !g.getan ? 'Greift an' : g.panzer > 0 ? 'Gepanzert' : ''); }
   if (S.ziel) { bild.copy(S.ziel); const d = Math.round(bild.distanceTo(H.pos)); tx(UI.aD, d + ' m'); bild.y += 2.4; schirm(S.ziel.clone().setY(S.ziel.y + 2.4), sp); const x = sp.v ? klemm(sp.x, 40, innerWidth - 40) : sp.x > innerWidth / 2 ? 40 : innerWidth - 40, y = klemm(sp.v ? sp.y : innerHeight * .5, 120, innerHeight - 170); UI.ziel.style.transform = `translate(${x | 0}px,${y | 0}px)`; UI.ziel.style.opacity = d < 5 ? 0 : 1; tx(UI.zielT, d + ' m'); } else { UI.ziel.style.opacity = 0; const n = G.lebend(); tx(UI.aD, G.boss ? '' : n ? `${n} ${n === 1 ? 'Gegner' : 'Gegner übrig'}` : ''); }
   kl(UI.marke, 'an', !!S.fest); if (S.fest) { schirm(S.fest.pos.clone().setY(S.fest.pos.y + (S.fest.hoehe || 2) * .55), sp); UI.marke.style.transform = `translate(${sp.x | 0}px,${sp.y | 0}px)`; }
@@ -159,18 +214,24 @@ function anzeigen(dt) {
 // ---------- Schleife ----------
 let letzte = 0; const NICHTS = { x: 0, y: 0, an: {}, neu: {}, los: {} };
 function tick(dt, t) {
-  I.lies(dt); if (I.neu.pause && S.lage === 'spiel' && !S.szene) { tafel('Pause', 'Khepri wartet.', [['Weiter', weiter], ['Ton umschalten', () => { AU.toggle(); weiter(); }], ['Zum letzten Lager', () => zurueck()]]); }
-  let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel') d = H.tot ? dt : 0; S.zeit += d;
+  I.lies(dt); if (S.lage === 'spiel' && !S.szene && !H.tot) { if (I.neu.pause) pause(); else if (I.neu.technik) technikTafel(); }
+  let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } else if (FX.lupe > 0) { FX.lupe -= dt; d = dt * .34; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel') d = H.tot ? dt : 0; S.zeit += d;
   if (S.szene) { const Z = S.szene; Z.t += dt; if ((I.neu.sprung || I.neu.ok || I.neu.schlag) && Z.t > .5) Z.t = 99; if (Z.t >= Z.s[Z.i][0]) { Z.t = 0; if (++Z.i >= Z.s.length) { S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); } else Z.s[Z.i][5]?.(); } }
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
-  if (d > 0) { H.update(d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
+  if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * 1.9) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
   tiere.userData.zeit.value = t; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
   fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus);
 }
 if (Q.has('cam')) { const a = Q.get('cam').split(',').map(Number); lage('foto'); const alt = kamera; window.__cam = a; }
-const frame = t => { const dt = Math.min(.05, Math.max(.001, t - letzte)); letzte = t; tick(dt, t); if (window.__cam) { const a = window.__cam; camera.position.set(a[0], a[1] + (Q.has('abs') ? 0 : hoehe(a[0], a[2])), a[2]); camera.lookAt(a[3], a[4], a[5]); if (a[6]) { camera.fov = a[6]; camera.updateProjectionMatrix(); } } fx.render(t); };
-addEventListener('resize', () => fx.setSize(innerWidth, innerHeight));
-document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') $('.steuerung').toggleAttribute('hidden'); if (m === 'start') { $('.blende').classList.add('zu'); setTimeout(() => { lage('spiel'); S.yaw = Math.PI; kInit = false; KAP.markt(); $('.blende').classList.remove('zu'); }, 620); } });
-window.__fx = { ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
+const frame = t => { const dt = Math.min(.05, Math.max(.001, t - letzte)); letzte = t; groesse(); tick(dt, t); if (window.__cam) { const a = window.__cam; camera.position.set(a[0], a[1] + (Q.has('abs') ? 0 : hoehe(a[0], a[2])), a[2]); camera.lookAt(a[3], a[4], a[5]); if (a[6]) { camera.fov = a[6]; camera.updateProjectionMatrix(); } } fx.render(t); };
+// Größe in jedem Bild vergleichen: iPhones melden beim Drehen oft noch die alten Maße
+let gb = 0, gh = 0; function groesse() { const b = innerWidth, h = innerHeight; if (b === gb && h === gh) return; gb = b; gh = h; camera.aspect = b / h; camera.updateProjectionMatrix(); fx.setSize(b, h); body.classList.toggle('quer', b > h); scrollTo(0, 0); }
+const vollbild = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* iPhone: nur Drehen von Hand */ } };
+$('.skip').addEventListener('click', () => { const Z = S.szene; if (!Z) return; for (let i = Z.i + 1; i < Z.s.length; i++) if (S.phase !== 'vor') Z.s[i][5]?.(); S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); });
+$('#gl').addEventListener('touchstart', () => { if (S.szene && S.szene.t > .5) S.szene.t = 99; }, { passive: true });
+document.querySelector('.menue').addEventListener('click', e => { const b = e.target.closest('[data-menue]'); if (!b) return; AU.init(); const m = b.dataset.menue; if (m === 'ton') { AU.toggle(); b.textContent = 'Ton: ' + (AU.on ? 'an' : 'aus'); } if (m === 'steuerung') $('.steuerung').toggleAttribute('hidden'); if (m === 'start') { $('.blende').classList.add('zu'); if (I.art === 'touch') vollbild(); setTimeout(() => { G.leeren(); titelMech = null; lage('spiel'); S.yaw = Math.PI; szeneVorgeschichte(() => { $('.blende').classList.add('zu'); setTimeout(() => { S.yaw = Math.PI; kInit = false; KAP.markt(); $('.blende').classList.remove('zu'); }, 450); }); $('.blende').classList.remove('zu'); }, 620); } });
+if (!Q.has('cam')) titelBild();
+H.beiGeist = () => neben('geist'); H.beiParade = () => neben('parade');
+window.__fx = { szeneVorgeschichte, technikTafel, pause, ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
 renderer.setAnimationLoop(ms => frame(ms / 1000));
 if (!Q.has('cam')) setTimeout(() => { if (S.lage === 'laden') lage('menue'); }, Q.has('test') ? 0 : Math.max(0, 2000 - (performance.now() - beginn)));
