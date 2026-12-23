@@ -42,9 +42,11 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
     ton(w.id === 'speer' || w.id === 'schrot' ? 'slam' : w.id === 'nieten' ? 'tick' : 'throw'); return true;
   };
   F.wechsel = n => { if (H.waffen.length < 1) return; H.waffeNr = (H.waffeNr + n + H.waffen.length) % H.waffen.length; H.zeigt = .9; ton('equip'); };
-  const FEDER = { id: 'feder', v: 32, s: 26, bruch: 12 };
+  const FEDER = { id: 'feder', v: 32, s: 38, bruch: 12 };
   F.feder = (n, faecher) => { for (let i = 0; i < n; i++) { const a = H.blick + (i / (n - 1) - .5) * faecher; p.copy(H.pos).y += 1.35; neu(FEDER, p, q.set(Math.sin(a), 0, Math.cos(a)).clone(), { form: 'feder' }); } };
-  F.regen = s => { let i = 0; for (const g of H.gegner?.() || []) { if (g.tot || g.pos.distanceTo(H.pos) > 24) continue; for (let k = 0; k < (g.art === 'mech' ? 8 : 3); k++) { mitteVon(g, p); p.x += R(-.5, .5) * g.r; p.z += R(-.5, .5) * g.r; p.y += 13 + i++ * .8; neu({ id: 'feder', v: 30, s: s / 2, bruch: 14 }, p, q.set(0, -1, 0).clone(), { form: 'feder' }); } } };
+  /** Federn, die sich ihr Ziel selbst suchen (Thousand Feathers) */
+  F.wolke = (n, s) => { const l = (H.gegner?.() || []).filter(g => !g.tot && g.z !== 'an' && !g.unverwundbar && g.pos.distanceTo(H.pos) < 26); for (let i = 0; i < n; i++) { const a = H.blick + R(-1.7, 1.7); p.copy(H.pos).y += 1.6; neu({ id: 'feder', v: 21, s, bruch: 7, leicht: true }, p, q.set(Math.sin(a), R(.3, 1), Math.cos(a)).normalize().clone(), { form: 'feder', ziel: l.length ? l[Math.random() * l.length | 0] : null }); } };
+  F.regen = s => { let i = 0; for (const g of H.gegner?.() || []) { if (g.tot || g.pos.distanceTo(H.pos) > 24) continue; for (let k = 0; k < (g.art === 'mech' ? 8 : 3); k++) { mitteVon(g, p); p.x += R(-.5, .5) * g.r; p.z += R(-.5, .5) * g.r; p.y += 13 + i++ * .8; neu({ id: 'feder', v: 30, s: s / 2, bruch: 14 }, p, q.set(0, -1, 0).clone(), { form: 'feder', folgt: g, dx: p.x - g.pos.x, dz: p.z - g.pos.z }); } } };
   F.splitter = (von, ausser, s) => { let b = null, bd = 9; for (const g of H.gegner?.() || []) { if (g.tot || g === ausser) continue; const d = g.pos.distanceTo(von); if (d < bd) { bd = d; b = g; } } if (b) { p.copy(von).y += 1.3; neu({ id: 'feder', v: 26, s, bruch: 8, leicht: true }, p, mitteVon(b, V()).sub(p).normalize(), { form: 'bolzen', schon: new Set([ausser]) }); } };
   const risse = []; F.riss = (o, dir, weit, s) => risse.push({ o, dir, weit, s, t: 0, n: 1 });
   function triff(s, g) { const w = s.w; s.schon.add(g); q.copy(s.m.position); q.y -= 1.15; H.treffer?.({ pos: q.clone(), r: 1, rundum: true, nur: g, schaden: w.s * H.schadenMal(), leicht: w.leicht, bruch: w.bruch, stoss: w.stoss || 2, zieh: w.zieh, panzer: w.panzer, schwer: w.id === 'speer' || w.id === 'schrot', fern: true }); H.zaehler++; H.zaehlerZeit = 3.2; H.gibEnergie(w.leicht ? .6 : 3); }
@@ -52,7 +54,7 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
   F.update = (dt, kamW) => {
     H.takt -= dt; H.zeigt -= dt; const w = F.waffe(); for (const x of WAFFEN) hand[x.id].visible = !!w && x === w && H.zeigt > 0 && !H.move && !H.tot; if (w && hand[w.id].visible) { const m = hand[w.id]; H.F.G.handL.getWorldPosition(m.position); m.rotation.set(0, H.zielW ?? H.blick, 0); }
     let kette = false;
-    for (let i = S.length - 1; i >= 0; i--) { const s = S[i], w = s.w, m = s.m; s.t += dt; if (w.bogen) s.v.y -= 15 * dt; if (s.ziel && !s.ziel.tot && s.t > .18) { mitteVon(s.ziel, q).sub(m.position).normalize().multiplyScalar(w.v * 1.5); s.v.lerp(q, 1 - Math.exp(-dt * 7)); }
+    for (let i = S.length - 1; i >= 0; i--) { const s = S[i], w = s.w, m = s.m; s.t += dt; if (w.bogen) s.v.y -= 15 * dt; if (s.folgt && !s.folgt.tot) { m.position.x = s.folgt.pos.x + s.dx; m.position.z = s.folgt.pos.z + s.dz; } if (s.ziel && !s.ziel.tot && s.t > .18) { mitteVon(s.ziel, q).sub(m.position).normalize().multiplyScalar(w.v * 1.5); s.v.lerp(q, 1 - Math.exp(-dt * 7)); }
       if (w.rueck && s.t > .62) { s.zurueck ||= (s.schon.clear(), true); q.copy(H.pos).setY(H.pos.y + 1.3).sub(m.position); if (q.length() < 1.2) s.t = 9; s.v.lerp(q.normalize().multiplyScalar(w.v * 1.15), 1 - Math.exp(-dt * 7)); }
       const l = s.v.length() * dt, teile = Math.max(1, Math.ceil(l / .7)); let weg = false;
       for (let k = 0; k < teile && !weg; k++) { m.position.addScaledVector(s.v, dt / teile);
@@ -67,7 +69,7 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
   // Fundstücke: Waffe auf einer Kiste, dreht sich langsam
   F.fundstuecke = []; const kiste = new THREE.BoxGeometry(.9, .55, .6), holz = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: .9 });
   F.lege = (w, pos) => { const g = new THREE.Group(), m = modell(w.id), k = new THREE.Mesh(kiste, holz), b = new THREE.Mesh(new THREE.BoxGeometry(.94, .06, .64), dunkel); k.position.y = .27; b.position.y = .5; k.castShadow = k.receiveShadow = true; m.scale.setScalar(1.7); m.position.y = 1.15; const l = new THREE.PointLight(0xffd2a0, 5, 5, 1.8); l.position.y = 1.6; g.add(k, b, m, l); g.position.copy(pos); scene.add(g); F.fundstuecke.push({ g, m, w }); };
-  F.finde = (t, frei) => { for (let i = F.fundstuecke.length - 1; i >= 0; i--) { const f = F.fundstuecke[i]; f.m.rotation.y = t * .9; f.m.position.y = 1.15 + Math.sin(t * 1.7) * .06; if (frei && f.g.position.distanceTo(H.pos) < 1.9) { scene.remove(f.g); F.fundstuecke.splice(i, 1); H.waffen.push(f.w.id); H.waffeNr = H.waffen.length - 1; H.mun = 100; H.zeigt = 2.5; ton('lootU'); H.beiWaffe?.(f.w); } } };
+  F.finde = (t, frei) => { for (let i = F.fundstuecke.length - 1; i >= 0; i--) { const f = F.fundstuecke[i]; f.m.rotation.y = t * .9; f.m.position.y = 1.15 + Math.sin(t * 1.7) * .06; if (frei && f.g.position.distanceTo(H.pos) < 1.9) { scene.remove(f.g); F.fundstuecke.splice(i, 1); if (!H.waffen.includes(f.w.id)) H.waffen.push(f.w.id); H.waffeNr = H.waffen.length - 1; H.mun = 100; H.zeigt = 2.5; ton('lootU'); H.beiWaffe?.(f.w); } } };
   F.raeumen = () => { for (const f of F.fundstuecke) scene.remove(f.g); F.fundstuecke.length = 0; };
   return F;
 }

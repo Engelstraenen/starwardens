@@ -7,6 +7,8 @@ import { Bau } from './bau.js';
 const { sin, cos, abs, max, min, PI, hypot, floor } = Math;
 const sst = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const lerp = (a, b, t) => a + (b - a) * t;
+/** Verstecke: Felsnadel in der Schlucht (x, z, Radius), Kammer hinter der Bruchwand im Minenhof */
+export const NADEL = [27, -127, 4.6], KAMMER = { x0: 32, x1: 58, z: -222, wand: [45, -222] };
 export const ORT = { start: [0, -8], markt: [0, -46], kante: -112, drueben: -164, hof: [0, -215], tor: -282, arena: [0, -352], arenaR: 58 };
 export const mitte = z => (z > -120 ? 9 * sin(z * .035) * sst(0, -40, z) : 0) + (z < -164 && z > -290 ? 7 * sin((z + 164) * .05) : 0);
 
@@ -27,7 +29,10 @@ export function hoehe(x, z) {
   let h = terr(d), g = (fbm3(x * .06, 7, z * .06, 3) - .5) * 1.5 + (noise3(x * .4, 1, z * .4) - .5) * .16;
   h += g * (d < 0 ? sst(0, -5, d) * .55 + .45 : 1.6);
   const e = (noise3(x * .09, 5, z * .02) - .5) * 9, k = sst(ORT.kante + 1.5 + e * .25, ORT.kante - 7 + e, z) * sst(ORT.drueben - 1.5 + e * .25, ORT.drueben + 7 + e, z);   // Schlucht quer
-  return lerp(h, -74 + n * 16 + max(0, d) * .35, k);
+  let y = lerp(h, -74 + n * 16 + max(0, d) * .35, k);
+  const s = hypot(x - NADEL[0], z - NADEL[1]); if (s < 11) y = max(y, lerp(-1.6 + g * .25, -76, sst(NADEL[2], NADEL[2] + 3.4, s + (noise3(x * .4, 9, z * .4) - .5) * 1.8)));
+  if (x > KAMMER.x0 - 3 && x < 70 && z > -233 && z < -211) { const t = min(1, max(0, (x - KAMMER.x0) / (KAMMER.x1 - KAMMER.x0))), q = hypot(x - lerp(KAMMER.x0, KAMMER.x1, t), z - KAMMER.z), b = lerp(2.5, 6.4, sst(.72, .95, t)); y = lerp(min(y, y), g, 1 - sst(b, b + 1.5, q + (noise3(x * .5, 2, z * .5) - .5) * .8)); }
+  return y;
 }
 export const schlucht = z => z < ORT.kante - 2 && z > ORT.drueben + 2;
 
@@ -159,6 +164,10 @@ export function baueWelt(scene) {
   for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(hoehe(x + 1.5, z) - hoehe(x - 1.5, z)) + abs(hoehe(x, z + 1.5) - hoehe(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); felsen.setMatrixAt(n++, D.matrix); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
   felsen.count = n; scene.add(felsen);
 
+  // Bruchwand vor der Kammer: geschichtete Platten, dahinter Dunkel
+  { const [bx, bz] = KAMMER.wand, G = new THREE.Group(), geo = rockGeo(9), RB = seeded(77), q = (a, b) => a + RB() * (b - a); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(geo, boden); o.position.set(bx + q(-1, 1), hoehe(bx, bz) + q(0, 4.6), bz + q(-3.4, 3.4)); o.rotation.set(q(0, 6), q(0, 6), q(0, 6)); o.scale.set(q(.8, 1.4), q(.7, 1.3), q(.9, 1.7)); o.castShadow = o.receiveShadow = true; o.userData.noEnhance = true; G.add(o); } scene.add(G); const bl = [bx, bz, 3.6]; W.bruch = { p: new THREE.Vector3(bx, hoehe(bx, bz), bz), kraft: 3, zu: true, G, bl }; W.blocker.push(bl); }
+  W.brichAuf = () => { const B = W.bruch; if (!B.zu) return; B.zu = false; scene.remove(B.G); W.blocker.splice(W.blocker.indexOf(B.bl), 1); };
+  { const [x, z] = NADEL, y = hoehe(x, z); W.lichter.push(new THREE.Vector3(x + 1.5, y + 1.6, z), new THREE.Vector3(KAMMER.x1, hoehe(KAMMER.x1, KAMMER.z) + 2.4, KAMMER.z)); }
   W.zug = zug(); W.zug.rotation.y = PI / 2; W.zug.position.set(-200, W.gleisY, W.gleisZ); scene.add(W.zug);
   // Staubschwaden
   for (const [x, y, z, sx, sz] of [[0, 0, -30, 26, 20], [0, 0, -80, 20, 20], [0, -26, -138, 60, 14], [0, 0, -210, 34, 34], [0, 0, -350, 50, 50]]) { const p = particleField({ pos: [x, y + .6, z], n: 46, spread: [sx, .8, sz], rise: 2.6, out: 7, size: 13, life: 15, color: 0x9c8d7e, alpha: y < -5 ? .14 : .05 }); scene.add(p); }
@@ -168,6 +177,11 @@ export function baueWelt(scene) {
     W.t += dt; W.himmel.material.uniforms.t.value = t; W.zug.position.x = ((W.t * 17 + 60) % 620) - 270;
     if (!(W.lt > t)) { W.lt = t + .4; W.lichter.sort((a, b) => a.distanceToSquared(f) - b.distanceToSquared(f)); W.lampen.forEach((l, i) => { const p = W.lichter[i]; p && l.position.copy(p); }); }
     W.lampen.forEach((l, i) => { l.intensity = 26 * (.9 + .1 * sin(t * 9 + i * 2.1) * sin(t * 5.3 + i)); });
+  };
+  /** Steilwände: p kam von (x0, z0). Zu steil heißt entlanggleiten oder stehen bleiben */
+  W.wand = (p, x0, z0) => {
+    const steil = (x, z) => { const dx = x - x0, dz = z - z0, l = hypot(dx, dz); if (l < 1e-5) return false; return hoehe(x + dx / l * .6, z + dz / l * .6) - p.y > 1.15 && hoehe(x, z) > p.y - .3; };
+    if (!steil(p.x, p.z)) return false; const x = p.x, z = p.z; if (!steil(x, z0)) p.z = z0; else if (!steil(x0, z)) p.x = x0; else { p.x = x0; p.z = z0; } return true;
   };
   /** Kreis-Hindernisse: schiebt p heraus */
   W.stoss = (p, r = .5) => { for (const [x, z, q] of W.blocker) { const dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz, k = q + r; if (d < k * k && d > 1e-6) { const l = Math.sqrt(d); p.x = x + dx / l * k; p.z = z + dz / l * k; } } };

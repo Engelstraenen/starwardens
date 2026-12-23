@@ -35,6 +35,13 @@ export async function ladeFigur(name) {
   return DATEN[name] = { k, g, map };
 }
 
+/** Eigene Animationen aus Blender: je Bild 18 Drehungen und der Hüftversatz */
+const KAMPF = {};
+export async function ladeKampf(name) {
+  const [k, b] = await Promise.all([fetch(`assets/models/${name}_kampf.json`).then(r => r.json()), fetch(`assets/models/${name}_kampf.bin`).then(r => r.arrayBuffer())]); KAMPF[name] = { k, d: new Int16Array(b), breite: k.knochen.length * 4 + 3 };
+}
+const kq = new THREE.Quaternion(), kr = new THREE.Quaternion(), kv = new THREE.Vector3(), kw = new THREE.Vector3(), kp = Array.from({ length: 6 }, () => new THREE.Vector3());
+
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.Vector3(), ELTERN = {
   spine001: 'hips', spine002: 'spine001', spine003: 'spine002', neck: 'spine003', head: 'neck',
   upper_armL: 'spine003', forearmL: 'upper_armL', handL: 'forearmL', upper_armR: 'spine003', forearmR: 'upper_armR', handR: 'forearmR',
@@ -95,6 +102,21 @@ export function baueFigur(name, o = {}) {
       const e = G[n].userData.e; if (e) G[n].quaternion.copy(gw[e]).invert().multiply(gw[n]); else G[n].quaternion.copy(gw[n]);
     }
     RB.hips.getWorldPosition(v1); root.worldToLocal(v1); G.hips.position.copy(pos.hips).add(v1.sub(rp.hips).multiplyScalar(mass));
+  };
+  /** Blender-Animation n bei Fortschritt t (0..1) mit Gewicht w über die Grundhaltung legen (nach folge aufrufen) */
+  F.hatKampf = n => !!KAMPF[name]?.k.clips[n];
+  F.kampf = (n, t, w = 1, beine = 1) => {
+    const D = KAMPF[name], c = D?.k.clips[n]; if (!c || w <= 0) return false; const f = Math.min(1, Math.max(0, t)) * (c.n - 1), i = Math.min(c.n - 2, Math.floor(f)), u = f - i, a = (c.ab + i) * D.breite, b = a + D.breite, d = D.d;
+    D.k.knochen.forEach((kn, j) => { const o = j * 4, g = beine < 1 && /thigh|shin|foot|hips/.test(kn) ? w * beine : w; kq.set(d[a + o], d[a + o + 1], d[a + o + 2], d[a + o + 3]).normalize(); kr.set(d[b + o], d[b + o + 1], d[b + o + 2], d[b + o + 3]).normalize(); G[kn].quaternion.slerp(kq.slerp(kr, u), g); });
+    const o = D.k.knochen.length * 4; kv.set(d[a + o], d[a + o + 1], d[a + o + 2]).lerp(kw.set(d[b + o], d[b + o + 1], d[b + o + 2]), u).divideScalar(16000).add(pos.hips); G.hips.position.lerp(kv, w * beine); return true;
+  };
+  /** Stehende Füße an der Welt festhalten, solange sie den Boden berühren und die Figur sich nicht weit entfernt */
+  const fest = { L: null, R: null }; F.stand = (boden, an) => {
+    if (!an) { fest.L = fest.R = null; return; } root.updateMatrixWorld(true);
+    for (const s of ['L', 'R']) { const [H, K, X, E, Q, R] = kp, o = G['thigh' + s], k = G['shin' + s], f = G['foot' + s]; f.getWorldPosition(X); const hoch = X.y - boden - pos['foot' + s].y * root.scale.y; if (hoch > .09) { fest[s] = null; continue; } fest[s] ||= X.clone(); if (Math.hypot(fest[s].x - X.x, fest[s].z - X.z) > .42) { fest[s].lerp(X, .35); }
+      E.set(fest[s].x, X.y, fest[s].z); o.getWorldPosition(H); k.getWorldPosition(K); const l1 = H.distanceTo(K), l2 = K.distanceTo(X), n = Q.copy(E).sub(H); const d = Math.min(n.length(), (l1 + l2) * .995); n.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), p = R.copy(K).sub(H); p.addScaledVector(n, -p.dot(n)).normalize(); const knie = p.multiplyScalar(Math.sqrt(Math.max(0, l1 * l1 - x * x))).addScaledVector(n, x).add(H), fuss = kv.copy(H).addScaledVector(n, d);
+      f.getWorldQuaternion(kr); const fq = kr.clone(); for (const [b, kind, zielp] of [[o, k, knie], [k, f, fuss]]) { b.getWorldPosition(H); kind.getWorldPosition(K); q1.setFromUnitVectors(K.sub(H).normalize(), kw.copy(zielp).sub(H).normalize()); b.getWorldQuaternion(kq).premultiply(q1); b.parent.getWorldQuaternion(kr).invert(); b.quaternion.copy(kr.multiply(kq)); b.updateMatrixWorld(true); }
+      f.parent.getWorldQuaternion(kr).invert(); f.quaternion.copy(kr.multiply(fq)); f.updateMatrixWorld(true); }
   };
   /** Gegenstand an die Hand: gleiche Lage wie am Mannequin */
   F.halte = (n, ding, versatz) => { const g = new THREE.Group(); g.quaternion.copy(ausr[n]).invert().multiply(rq[n]); if (versatz) g.position.copy(versatz); G[n].add(g); g.add(ding); return g; };
