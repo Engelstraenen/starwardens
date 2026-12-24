@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { punktlicht, lichtvorrat } from './licht.js';
 import { realism } from './kit/stage.js';
-import { baueWelt, hoehe, himmel, mitte, ORT, NADEL, KAMMER } from './welt.js';
+import { baueWelt, hoehe, himmel, mitte, ORT, NADEL, KAMMER, SONNE } from './welt.js';
 import { ladeSkelett, ladeKampf, ladeFigur, stehend } from './figur.js';
 import { eingabe } from './eingabe.js';
 import { effekte } from './effekte.js';
@@ -16,11 +16,12 @@ import { NOTIZEN, FEUER } from './funde.js';
 import { AU, sfx } from './ton.js';
 import { symbol, zeichne } from './symbole.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), body = document.body, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
-const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), powerPreference: 'high-performance' }), handy = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 1.25 : 1.5)); renderer.setSize(innerWidth, innerHeight);
+const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), powerPreference: 'high-performance' }), handy = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 2 : 1.75)); renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 1500);
-scene.fog = new THREE.FogExp2(0x6e665f, .0032);
-{ const e = new THREE.Scene(); e.add(himmel()); const G = new THREE.PMREMGenerator(renderer); scene.environment = G.fromScene(e, .02, .1, 1000).texture; scene.environmentIntensity = .8; G.dispose(); }
-const sun = new THREE.DirectionalLight(0xffe4c8, 3), fokus = V(), SONNE = V(-52, 62, -58); sun.castShadow = true; { const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 1; c.far = 220; sun.shadow.mapSize.setScalar(handy ? 1024 : 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .06; } scene.add(sun, sun.target);
+scene.fog = new THREE.FogExp2(0x3c5c5a, .0062);
+{ const e = new THREE.Scene(); e.add(himmel()); const G = new THREE.PMREMGenerator(renderer); scene.environment = G.fromScene(e, .02, .1, 1000).texture; scene.environmentIntensity = 1.15; G.dispose(); }
+const sun = new THREE.DirectionalLight(0xffdcb8, 4.6), fokus = V(); sun.castShadow = true; { const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 1; c.far = 220; sun.shadow.mapSize.setScalar(2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .06; } scene.add(sun, sun.target);
+const fuell = new THREE.DirectionalLight(0xa8c0e4, .85); scene.add(fuell, fuell.target); const FUELL = new THREE.Vector3(3, 5, 0);   // kühles Gegenlicht von der Kamera her, damit Rückseiten nicht zulaufen
 const W = baueWelt(scene), I = eingabe($('#gl')), FX = effekte(scene), ton = n => { if (AU.c) sfx(n); };
 const S = { lage: 'laden', phase: '', zeit: 0, ziel: null, yaw: Math.PI, pitch: .12, abst: 5.2, fest: null, szene: null, beute: [], wellen: null, spielzeit: 0, tode: 0, besiegt: 0, punkt: null, marken: 0, funde: new Set(), feuer: new Set(), unikate: new Set(), tor: 0 };
 const lage = l => { S.lage = l; body.dataset.lage = l; I.aktiv = l === 'spiel'; if (l !== 'spiel') { I.loslassen(); document.exitPointerLock?.(); } };
@@ -32,7 +33,7 @@ const [, ...fig] = await Promise.all(teile.map((n, i) => (i ? n === 'solaris' ? 
 const fl = F => (S.fluegel = baueFluegel(F)), schwert = baueSchwert(), H = baueHeld({ scene, FX, ton, welt: W, schwert, fluegel: fl }), G = baueGegner({ scene, FX, ton, welt: W, held: H });
 const platz = (z, dx, r, s) => { const x = mitte(z) + dx; return [x, hoehe(x, z), z, r, s]; }, tiere = stehend('laeufer', [platz(-33, 11.5, 1.2, 1), platz(-61, -11, -.6, 1.06), platz(-68, 9, 2.2, .94), platz(-24, -12.5, .4, 1)]); scene.add(tiere);
 H.gegner = () => G.liste; H.treffer = o => { bruchwand(o); return G.treffer(o); }; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(0, ORT.start[1]), ORT.start[1]); H.blick = Math.PI;
-const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .34, glow: .12, sky: 0xb5aa9e, bloom: .3, exposure: .92, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 5 : 9); fx.refresh();
+const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .42, glow: .14, sky: 0x86aaa4, bloom: .30, exposure: 1.02, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 5 : 9); fx.refresh();
 
 const BE = baueBeute({ scene, FX, ton, H });
 /** Bruchwand im Hof: gibt nur schweren Hieben, Sprengungen und Sturzangriffen nach */
@@ -326,10 +327,12 @@ function tick(dt, t) {
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
   if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
   H.fern.finde(t, spielbar); BE.update(d, t, spielbar && !H.tot); tiere.userData.zeit.value = t; I.neigung = S.pitch; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
-  fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus); lichter(fokus);
+  fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus); lichter(fokus); fuell.position.copy(camera.position).add(FUELL); fuell.target.position.copy(H.pos);
 }
 if (Q.has('cam')) { const a = Q.get('cam').split(',').map(Number); lage('foto'); const alt = kamera; window.__cam = a; }
-const frame = t => { const dt = Math.min(.05, Math.max(.001, t - letzte)); letzte = t; groesse(); tick(dt, t); if (window.__cam) { const a = window.__cam; camera.position.set(a[0], a[1] + (Q.has('abs') ? 0 : hoehe(a[0], a[2])), a[2]); camera.lookAt(a[3], a[4], a[5]); if (a[6]) { camera.fov = a[6]; camera.updateProjectionMatrix(); } } fx.render(t); };
+// Bildabstand geglättet: kleine Schwankungen des Browsers würden sonst als Zittern sichtbar
+let dtg = 1 / 60;
+const frame = t => { const roh = Math.min(.05, Math.max(.001, t - letzte)); dtg += (roh - dtg) * (Math.abs(roh - dtg) > .012 ? 1 : .2); const dt = Q.has('test') ? roh : dtg; letzte = t; groesse(); tick(dt, t); if (window.__cam) { const a = window.__cam; camera.position.set(a[0], a[1] + (Q.has('abs') ? 0 : hoehe(a[0], a[2])), a[2]); camera.lookAt(a[3], a[4], a[5]); if (a[6]) { camera.fov = a[6]; camera.updateProjectionMatrix(); } } fx.render(t); };
 // Größe in jedem Bild vergleichen: iPhones melden beim Drehen oft noch die alten Maße
 let gb = 0, gh = 0; function groesse() { const b = innerWidth, h = innerHeight; if (b === gb && h === gh) return; gb = b; gh = h; camera.aspect = b / h; camera.updateProjectionMatrix(); fx.setSize(b, h); body.classList.toggle('quer', b > h); scrollTo(0, 0); }
 const vollbild = async () => { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* iPhone: nur Drehen von Hand */ } };
@@ -348,10 +351,11 @@ function beginne(m) {
 /** Im Ladebildschirm alles einmal zeichnen, was später auftaucht: sonst baut die Grafikkarte Shader mitten im Kampf und das Bild friert ein */
 function aufwaermen() {
   const p = H.pos.clone(); p.z -= 6; for (const typ of Object.keys(TYPEN)) G.legion(p.x, p.z, { typ }); for (const a of ['jack', 'verdict']) G.mech(a, p.x, p.z - 9, 1, 1);
-  const q = p.clone().setY(p.y + 1), r = V(1, .2, 0); FX.schnitt(q, r, 1); FX.welle(q, 3, .3); FX.welle(q, 3, .3, 0xffc080, true); FX.warnung(q, 3, .3); FX.funken(q, 5, null, 3); FX.asche(q, 5); FX.staub(q, 3, 1); FX.truemmer(q, 3); FX.licht(q);
-  const alt = [], an = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { if (o.frustumCulled) { o.frustumCulled = false; alt.push(o); } if (!o.visible) { o.visible = true; an.push(o); } } });
-  camera.position.copy(H.pos).add(V(0, 2, 4)); camera.lookAt(p); sun.target.position.copy(p); sun.position.copy(p).add(SONNE); lichter(p); fx.render(0);
-  alt.forEach(o => { o.frustumCulled = true; }); an.forEach(o => { o.visible = false; }); G.leeren(); G.boss = G.zwboss = null; for (let i = 0; i < 40; i++) { FX.update(.05); FX.echt(.05, camera); } FX.ruck = FX.halt = FX.lupe = 0;
+  const q = p.clone().setY(p.y + 1), r = V(1, .2, 0); FX.schnitt(q, r, 1); FX.welle(q, 3, .3); FX.welle(q, 3, .3, 0xffc080, true); FX.warnung(q, 3, .3); FX.funken(q, 5, null, 3); FX.asche(q, 5); FX.staub(q, 3, 1); FX.truemmer(q, 3); FX.licht(q); FX.tusche(q, r, 1); FX.krater(q, 1); FX.aura(q, 1, .05); FX.geist(H.F);
+  const alt = [], an = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { if (o.frustumCulled) { o.frustumCulled = false; alt.push(o); } } if ((o.isMesh || o.isPoints || o.isLine || o.isGroup) && !o.visible) { o.visible = true; an.push(o); } });
+  camera.position.copy(H.pos).add(V(0, 2, 4)); camera.lookAt(p); sun.target.position.copy(p); sun.position.copy(p).add(SONNE); fuell.position.copy(camera.position).add(V(3, 5, 0)); fuell.target.position.copy(p); lichter(p); fx.render(0);
+  for (const x of renderer.info.programs) x.usedTimes++;   // Shader behalten, auch wenn der letzte Effekt damit verschwindet
+  alt.forEach(o => { o.frustumCulled = true; }); an.forEach(o => { o.visible = false; }); G.leeren(); G.boss = G.zwboss = null; for (let i = 0; i < 40; i++) { FX.update(.05); FX.echt(.05, camera); } FX.aura(q, 0, 9); FX.ruck = FX.halt = FX.lupe = 0;
 }
 aufwaermen(); if (!Q.has('cam')) titelBild(); arsenalZeigen();
 let fz2; BE.beiFund = (it, neu) => { const e = $('.fund'); e.className = `fund an rang${it.rang}`; e.innerHTML = `<i>${RANG[it.rang]}, ${PLATZ[it.platz]}</i><b>${it.name}</b><span>${it.text}</span><em>${neu ? 'Angelegt' : `Im Arsenal anlegen (${taste('T', 'Ansicht-Taste', 'Pause')})`}</em>`; clearTimeout(fz2); fz2 = setTimeout(() => e.classList.remove('an'), 5200); sichere(); };

@@ -232,9 +232,9 @@ export class AtmospherePass extends Pass {
     this.cu = { tDiffuse: { value: null }, tA: { value: null }, tD: this.u.tD, hp: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, ao: { value: 1 }, vol: { value: 1 }, wu: WUCHT };
     this.comp = new THREE.ShaderMaterial({ uniforms: this.cu, vertexShader: vs, depthTest: false, depthWrite: false, fragmentShader: `
       uniform sampler2D tDiffuse,tA,tD;uniform vec2 hp,nf;uniform float ao,vol;uniform vec3 wu;varying vec2 vUv;float lin(vec2 u){float z=texture2D(tD,u).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
-      void main(){vec4 c=texture2D(tDiffuse,vUv);if(wu.z>.002){vec2 zu=(wu.xy-vUv)*wu.z*.22*smoothstep(.03,.4,distance(vUv,wu.xy));float ko=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);for(int i=1;i<8;i++)c+=texture2D(tDiffuse,vUv+zu*(float(i)-.5+ko*.8)/7.);c*=.125;c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.6,.1)))*.82,min(.55,wu.z*.6)*smoothstep(3.,1.,c.r));}float z=lin(vUv),w=0.;vec4 s=vec4(0.);vec2 kM=(floor(vUv/hp)+.5)*hp;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 u=kM+vec2(x,y)*hp;float k=1./(.02+max(0.,abs(lin(u)-z)/z-.02)*14.);s+=texture2D(tA,u)*k;w+=k;}s/=w;
+      void main(){vec4 c=texture2D(tDiffuse,vUv);if(wu.z>.002){float fa=c.a;vec2 zu=(wu.xy-vUv)*wu.z*.22*smoothstep(.03,.4,distance(vUv,wu.xy));float ko=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);for(int i=1;i<8;i++)c+=texture2D(tDiffuse,vUv+zu*(float(i)-.5+ko*.8)/7.);c*=.125;c.a=fa;c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.6,.1)))*.82,min(.55,wu.z*.6)*smoothstep(3.,1.,c.r));}float z=lin(vUv),w=0.;vec4 s=vec4(0.);vec2 kM=(floor(vUv/hp)+.5)*hp;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 u=kM+vec2(x,y)*hp;float k=1./(.02+max(0.,abs(lin(u)-z)/z-.02)*14.);s+=texture2D(tA,u)*k;w+=k;}s/=w;
       float l=dot(c.rgb,vec3(.3,.6,.1)),a=mix(1.,s.a,ao*(1.-smoothstep(.7,2.2,l)));
-      c.rgb*=mix(vec3(a),vec3(1.),a*(1.-a)*.35);c.rgb+=s.rgb*vol;gl_FragColor=c;}` });
+      c.rgb*=mix(vec3(a),vec3(1.),a*(1.-a)*.35);c.rgb+=s.rgb*vol*(1.-.85*smoothstep(.60,.68,c.a)*(1.-smoothstep(.82,.90,c.a)));gl_FragColor=c;}` });
     this.q = new FullScreenQuad(this.calc); this.q2 = new FullScreenQuad(this.comp); this._v = new THREE.Vector3(); this.setSize(composer.renderTarget1.width, composer.renderTarget1.height);
   }
   setSize(w, h) { this.rt.setSize(Math.max(8, w * this.scale | 0), Math.max(8, h * this.scale | 0)); this.u.px.value.set(1 / this.rt.width, 1 / this.rt.height); this.cu.hp.value.copy(this.u.px.value); }
@@ -244,7 +244,7 @@ export class AtmospherePass extends Pass {
     const c = this.cam, u = this.u; u.tD.value = read.depthTexture; u.iP.value.copy(c.projectionMatrixInverse); u.cW.value.copy(c.matrixWorld); u.pr.value = c.projectionMatrix.elements[5] * .5; this.cu.nf.value.set(c.near, c.far);
     const s = this.sun && this.sun.shadow, m = s && r.shadowMap.enabled && s.map; u.hasS.value = m && m.depthTexture && !m.depthTexture.compareFunction ? 1 : 0; u.tS.value = u.hasS.value ? m.depthTexture : null;
     if (this.sun) { if (s) u.sM.value.copy(s.matrix); u.sDir.value.copy(this.sun.target.position).sub(this.sun.position).normalize().negate(); }
-    r.setRenderTarget(this.rt); this.q.render(r); this.cu.tDiffuse.value = read.texture; this.cu.tA.value = this.rt.texture; r.setRenderTarget(this.renderToScreen ? null : write); this.q2.render(r);
+    r.setRenderTarget(this.rt); if (this.sparsam) { if (!this.leer) { this.leer = true; r.getClearColor(this._c ||= new THREE.Color()); const a = r.getClearAlpha(); r.setClearColor(0, 1); r.clear(); r.setClearColor(this._c, a); } } else this.q.render(r); this.cu.tDiffuse.value = read.texture; this.cu.tA.value = this.rt.texture; r.setRenderTarget(this.renderToScreen ? null : write); this.q2.render(r);
   }
   dispose() { this.rt.dispose(); this.calc.dispose(); this.comp.dispose(); this.q.dispose(); this.q2.dispose(); }
 }

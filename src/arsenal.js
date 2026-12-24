@@ -6,7 +6,7 @@ export const TECHNIK = [
   // von Anfang an
   T('durchstoss', 'LS', 'Durchstoß', 0, 'Gleitet durch den Gegner hindurch', { n: 'durchstoss', s: 46, r: 3.4, w: .8, weit: 7 }),
   T('aufwaerts', 'LLS', 'Aufwärtshieb', 0, 'Wirft Gegner in die Luft', { n: 'aufwaerts', s: 52, r: 3.6, w: 1.3, heb: 10.5 }),
-  T('doppel', 'SS', 'Doppelspalter', 0, 'Zwei schwere Treffer', { n: 'slash2', s: 30, r: 3.7, w: 1.6, mehr: 2, lang: 1.15 }),
+  T('doppel', 'SS', 'Doppelkreisel', 0, 'Zwei schwere Drehungen, trifft ringsum', { n: 'wucht2', s: 76, r: 3.9, w: 3.2 }),
   // Klingenschule
   T('kralle', 'LSL', 'Löwenkralle', 1, 'Zwei schnelle Rückhände', { n: 'rueckhand', s: 26, r: 3.5, w: 1.8, mehr: 2, lang: 1.2 }),
   T('sense', 'SLS', 'Sensenhieb', 1, 'Weiter Bogen gegen Gruppen', { n: 'halbmond', s: 56, r: 5, w: 2.4, lang: 1.15 }),
@@ -16,7 +16,7 @@ export const TECHNIK = [
   T('himmel', 'LLSL', 'Himmelsschnitt', 1, 'Solaris steigt mit dem Gegner auf', { n: 'aufwaerts', s: 78, r: 4.4, w: 3.2, heb: 11.5, mit: true }),
   T('kreuz', 'LSS', 'Kreuzhieb', 2, 'Zwei gekreuzte Schnitte', 'kreuz1:34 kreuz2:44!'),
   T('rad', 'SSL', 'Stahlwirbel', 2, 'Drei Drehungen, trifft ringsum', { n: 'wirbel', s: 24, r: 4.2, w: 3.2, mehr: 3, lang: 1.7 }),
-  T('brecher', 'SSS', 'Panzerbrecher', 2, 'Bricht Haltung und Rüstung', { n: 'fallbeil', s: 66, r: 3.8, w: 1.1, schwer: true, bruch: 90, panzer: 2.4, ende: true }),
+  T('brecher', 'SSSS', 'Panzerbrecher', 2, 'Himmelsfall, der Haltung und Rüstung bricht', { n: 'wucht4', s: 185, r: 5.6, w: 3.2, schwer: true, bruch: 95, panzer: 2.4, ende: true }),
   T('mond', 'LLSS', 'Doppelmond', 2, 'Zwei Halbmonde, breit und tief', 'halbmond:34 halbmond2:46'),
   T('rudel', 'LSLL', 'Rudelschlag', 2, 'Springt zu drei Gegnern', 'durchstoss:26>~ rueckhand:26>~ slash1:32>~'),
   T('berg', 'SLLS', 'Bergsturz', 2, 'Anheben, dann in den Boden', 'aufwaerts:30^ fallbeil:62!'),

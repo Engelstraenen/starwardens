@@ -1,11 +1,11 @@
 // EIN AUFRUF für alle 11 Techniken:  const fx = realism(renderer, scene, camera, { sun });  … fx.render(sekunden) statt renderer.render(…)
 // Wertet eine vorhandene Szene auf (Materialien, Schatten, AO, Dunstlicht, Spiegelung, Bloom) und regelt die Qualität nach Bildrate.
+import { Malpass } from '../gemalt.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { installSoftShadows, AtmospherePass, WIND, enhance, cloneMat } from './realism.js';
 import { makeReflection, RU, REFL_LAYER } from './reflect.js';
 
@@ -39,18 +39,22 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   camera.layers.enable(REFL_LAYER); for (const l of [sun]) l.layers.enable(REFL_LAYER);
   if (doEnhance) enhanceTree(scene, { look, moss });
   const size = renderer.getSize(new THREE.Vector2()), refl = reflection ? makeReflection(renderer, scene, camera, { scale: low ? .35 : .5 }) : null;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType })); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.x, size.y);
+  // Nur das Szenenbild wird mehrfach abgetastet (Kantenglättung), die Nachbearbeitung läuft auf einfachen Bildern
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType })); composer.renderTarget2.samples = 4; composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.x, size.y); const bild1 = composer.renderTarget1, bild2 = composer.renderTarget2;
   composer.addPass(new RenderPass(scene, camera));
   const atmos = new AtmospherePass(composer, camera, sun, low ? { steps: 7, slices: 1, maxLights: 5 } : { steps: 12, slices: 2, maxLights: 8 }); atmos.u.haze.value = haze; atmos.u.glow.value = glow; atmos.u.sCol.value.set(sky); atmos.cu.ao.value = ao; composer.addPass(atmos);
   const bl = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), bloom, bloomRadius, threshold); composer.addPass(bl);
-  if (vignette) composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null }, v: { value: vignette } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;uniform float v;varying vec2 u;void main(){vec4 c=texture2D(tDiffuse,u);vec2 d=u-.5;gl_FragColor=vec4(c.rgb*(1.-v*smoothstep(.12,.55,dot(d,d)*1.6)),1.);}' }));
-  composer.addPass(new OutputPass());
+  // Der Glanz darf den Alphakanal nicht anfassen: dort steht, was Figur ist
+  Object.assign(bl.blendMaterial, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  // Dasselbe gilt für Funken, Staub und Leuchten: nur Farbe auftragen, die Marke darunter stehen lassen
+  { const g = renderer.getContext(), alt = g.blendFuncSeparate.bind(g); g.blendFuncSeparate = (a, b, c, d) => a === g.SRC_ALPHA && c === g.ONE && (b === g.ONE && d === g.ONE || b === g.ONE_MINUS_SRC_ALPHA && d === g.ONE_MINUS_SRC_ALPHA) ? alt(a, b, g.ZERO, g.ONE) : alt(a, b, c, d); }
+  const mal = new Malpass(atmos, { low, vignette }); composer.addPass(mal);
   // nächste Lichter für die Lichthöfe im Dunst; neue Lichter: fx.refresh()
   let lamps = [], level = 0, last = 0, acc = 0, n = 0; const p = new THREE.Vector3(), f = new THREE.Vector3(), proxy = [];
   const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
   const grund = renderer.getPixelRatio(), dichte = v => { renderer.setPixelRatio(v); composer.setPixelRatio(v); };
   // Schatten nie ganz abschalten: das würde alle Shader neu bauen und das Spiel anhalten. Stattdessen seltener zeichnen
-  let takt = 1, bildNr = 0; const setLevel = v => { level = v; if (v === 1) { dichte(Math.min(1, grund)); refl && refl.setScale(.25); } if (v === 2) { takt = 2; bl.enabled = false; } if (v === 3) { atmos.enabled = false; if (refl) refl.enabled = false; dichte(Math.min(.8, grund)); } if (v === 4) { takt = 4; dichte(Math.min(.62, grund)); } };
+  let takt = 1, bildNr = 0; const setLevel = v => { level = v; if (v === 1) { dichte(Math.min(1.4, grund)); refl && refl.setScale(.25); } if (v === 2) { takt = 2; dichte(Math.min(1.05, grund)); } if (v === 3) { atmos.sparsam = true; bl.enabled = false; if (refl) refl.enabled = false; dichte(Math.min(.9, grund)); } if (v === 4) { takt = 4; dichte(Math.min(.7, grund)); } };
   return {
     composer, atmos, bloom: bl, reflection: refl, sun, refresh, setLevel, get level() { return level; },
     setSize(w, h) { renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
@@ -58,7 +62,7 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
     render(t = performance.now() / 1000) {
       WIND.time.value = t; f.copy(focus ? (focus.isVector3 ? focus : focus.position) : camera.position);
       for (const q of proxy) { q.l.getWorldPosition(q.position); q.d = q.position.distanceToSquared(f); } proxy.sort((a, b) => a.d - b.d); atmos.setLights(proxy);
-      if (refl) refl.update(); if (takt > 1) { sun.shadow.autoUpdate = false; if (bildNr++ % takt === 0) sun.shadow.needsUpdate = true; } composer.render();
+      if (refl) refl.update(); if (takt > 1) { sun.shadow.autoUpdate = false; if (bildNr++ % takt === 0) sun.shadow.needsUpdate = true; } composer.readBuffer = bild2; composer.writeBuffer = bild1; mal.f.e.value = renderer.toneMappingExposure / .6; mal.m.t.value = t % 60; composer.render();
       if (adaptive) { const now = performance.now(); if (last && now - last < 400) { acc += now - last; if (++n >= 20 && acc > 1200) { if (acc / n > 24 && level < 4) setLevel(level + (acc / n > 50 && level < 3 ? 2 : 1)); acc = n = 0; } } last = now; }
     }
   };

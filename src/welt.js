@@ -1,10 +1,24 @@
 // KHEPRI – nach Serienbibel V27, Tafel Welten I (image114) und Schienengleiter (image93)
 import * as THREE from 'three';
 import { punktlicht } from './licht.js';
-import { noise3, fbm3, seeded, noiseTex, rockGeo, particleField } from './kit/realism.js';
-import { patina, stoff, khepriBoden } from './stoff.js';
+import { noise3, fbm3, seeded, noiseTex, rockGeo, particleField, chain, WIND } from './kit/realism.js';
+import { patina, stoff, khepriBoden, BERG } from './stoff.js';
 import { Bau } from './bau.js';
 
+/** Richtung zur Sonne, für Licht, Himmel und Dunst dieselbe */
+export const SONNE = new THREE.Vector3(-64, 54, -52);
+// Luftperspektive: Dunst wird zur Sonne hin golden, sonst kühl, und liegt am Boden dichter
+{ const C = THREE.ShaderChunk, s = SONNE.clone().normalize().toArray().map(v => v.toFixed(4)).join();
+  C.fog_pars_vertex = '#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogV;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogV=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif';
+  C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogV;uniform float fogDensity;\n#endif';
+  C.fog_fragment = `#ifdef USE_FOG
+  {float fl=length(vFogV),fh=(cameraPosition.y+vFogV.y*.5);vec3 fr=vFogV/max(fl,1e-3);float fs=max(dot(fr,vec3(${s})),0.),fd=fl*fogDensity*clamp(1.5-fh*.012,.7,1.7),ff=1.-exp(-fd*fd-fd*.12);
+  #if defined(NAH)||defined(FIGUR)
+  ff*=.45;   // Figuren bleiben vor dem Dunst satt
+  #endif
+ 
+  vec3 fc=mix(fogColor*vec3(.80,.90,1.08),fogColor*vec3(1.6,1.24,.95),pow(fs,4.)*.8+.08);gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);}
+#endif`; }
 const { sin, cos, abs, max, min, PI, hypot, floor } = Math;
 const sst = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,27 +73,28 @@ function tafelberg(r, h, seed, seg = 90) {
 }
 
 export function himmel() {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: noiseTex() }, t: { value: 0 }, sd: { value: new THREE.Vector3(-.42, .3, -.86).normalize() } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: noiseTex() }, t: { value: 0 }, sd: { value: SONNE.clone().normalize() } },
     vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: `uniform sampler2D n;uniform float t;uniform vec3 sd;varying vec3 d;
       float f(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*texture2D(n,p).r;p=p*2.07+vec2(.31,.17);a*=.5;}return s/.97;}
       void main(){vec3 r=normalize(d);float h=max(r.y,0.);vec2 p=r.xz/(h+.16)*.055+vec2(t*.0011,t*.0004);
         float w=f(p*.5+.2),c=f(p+vec2(w,-w)*.09),c2=f(p+sd.xz*.018+vec2(w,-w)*.09);float dn=smoothstep(.36,.68,c),li=clamp(.5+(c-c2)*5.5,0.,1.);
-        float s=max(dot(r,sd),0.);vec3 frei=mix(vec3(.62,.60,.57),vec3(.36,.40,.45),smoothstep(0.,.5,h))+vec3(1.,.84,.66)*pow(s,8.)*.32;
-        vec3 wolke=mix(vec3(.085,.092,.108),vec3(.47,.45,.43),li)*(.75+.6*(1.-dn));wolke+=vec3(1.,.8,.6)*pow(s,12.)*(1.-dn*.8)*.5;
-        vec3 o=mix(frei,wolke,dn*.97);o=mix(vec3(.355,.325,.30),o,smoothstep(-.01,.2,r.y+(w-.5)*.06));o+=vec3(1.,.82,.62)*pow(s,90.)*.5*(1.-dn);
+        float s=max(dot(r,sd),0.),nah=pow(s,5.);vec3 frei=mix(mix(vec3(.60,.53,.47),vec3(1.35,.92,.55),nah),vec3(.15,.225,.33),smoothstep(0.,.55,h))+vec3(1.,.72,.42)*pow(s,14.)*.7;
+        vec3 wolke=mix(vec3(.13,.135,.165),mix(vec3(.62,.54,.49),vec3(1.75,1.15,.68),nah),li)*(.7+.65*(1.-dn));wolke+=vec3(1.6,.95,.5)*pow(s,10.)*(1.-dn)*.9;
+        float dk=smoothstep(.42,.80,w*.45+c*.65);wolke*=1.-dk*.45*(1.-nah*.6);
+        vec3 o=mix(frei,wolke,dn*.94);o=mix(mix(vec3(.40,.345,.30),vec3(.98,.66,.41),pow(s,3.)),o,smoothstep(-.02,.17,r.y+(w-.5)*.05));o+=vec3(5.,3.3,1.9)*pow(s,700.)*(1.-dn*.6)+vec3(1.,.66,.36)*pow(s,60.)*.7*(1.-dn*.5);
         gl_FragColor=vec4(o,1.);}` });
   const k = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), m); k.frustumCulled = false; k.renderOrder = -10; k.userData.noEnhance = true; return k;
 }
 
 let MT; const mats = () => MT ||= {
-  stahl: patina({ farbe: 0x34322f, menge: .45 }), rost: patina({ farbe: 0x4a4038, menge: .85, metall: .5 }), dunkel: patina({ farbe: 0x1c1b1a, menge: .3 }), stein: patina({ farbe: 0x5b4f45, rost: 0x3a2a20, menge: .55, metall: 0, rau: .95, mass: .5 }),
-  holz: patina({ farbe: 0x3a2a1e, rost: 0x1e1712, menge: .5, metall: 0, rau: .9, mass: 2 }), tuchR: stoff(0x8a3a2c), tuchB: stoff(0x9a7c56), tuchG: stoff(0x6a6054), lampe: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.7, .62) }),
+  stahl: patina({ farbe: 0x34322f, menge: .45 }), rost: patina({ farbe: 0x4a4038, menge: .85, metall: .5 }), dunkel: patina({ farbe: 0x1c1b1a, menge: .3 }), stein: patina({ farbe: 0x5b4f45, rost: 0x3a2a20, menge: .55, metall: 0, rau: .95, art: 'quader' }),
+  holz: patina({ farbe: 0x3a2a1e, rost: 0x1e1712, menge: .5, metall: 0, rau: .9, art: 'bohle' }), tuchR: stoff(0x8a3a2c), tuchB: stoff(0x9a7c56), tuchG: stoff(0x6a6054), lampe: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.7, .62) }),
   scheibe: new THREE.MeshStandardMaterial({ color: 0x0b0d10, metalness: .9, roughness: .18 }), blank: patina({ farbe: 0x8a857c, menge: .28, metall: .95, rau: .38 }) };
 
 /** Khepris Schienengleiter: Führerstand, zwei Wasserbehälter, gedeckte Fracht (image93) */
 export function zug() {
-  const lm = (o) => patina({ lokal: true, ...o }), A = lm({ farbe: 0x4f463d, menge: .72, metall: .55 }), D = lm({ farbe: 0x1f1d1b, menge: .4 }), T = lm({ farbe: 0x8a7f72, menge: .5, metall: .65, rau: .5 }), { lampe, scheibe, tuchB } = mats(), b = new Bau();
+  const lm = (o) => patina({ lokal: true, figur: false, ...o }), A = lm({ farbe: 0x4f463d, menge: .72, metall: .55 }), D = lm({ farbe: 0x1f1d1b, menge: .4 }), T = lm({ farbe: 0x8a7f72, menge: .5, metall: .65, rau: .5 }), { lampe, scheibe, tuchB } = mats(), b = new Bau();
   const wagen = (z, len) => { b.kasten(D, 3, .5, len, [0, 1.15, z]); for (const s of [-1, 1]) for (let k = -len / 2 + 1.4; k < len / 2 - 1; k += 2.1) { b.kasten(A, .5, .55, 1.5, [s * 1.15, .62, z + k]); b.rohr(D, .42, .34, [s * 1.15, .42, z + k - .42], [0, 0, PI / 2], 14); b.rohr(D, .42, .34, [s * 1.15, .42, z + k + .42], [0, 0, PI / 2], 14); }
     for (const s of [-1, 1]) { b.stab(A, [s * 1.6, 2.2, z - len / 2 + .2], [s * 1.6, 2.2, z + len / 2 - .2], .035); for (let k = -len / 2 + .2; k <= len / 2; k += 1.5) b.stab(A, [s * 1.6, 1.3, z + k], [s * 1.6, 2.2, z + k], .03); } };
   // Lok, Nase zeigt nach +z
@@ -125,10 +140,45 @@ function stand(b, lichter, x, z, rot, tuch) {
   });
   lichter.push(new THREE.Vector3(x, y + 2.7, z));
 }
+/** Grubenlore: offene, nach oben weitere Wanne mit Spanten, Rahmen, Spurkranzrädern und Erz */
+function lore(b, i) {
+  const { rost, stahl, dunkel, stein, blank } = mats(), ne = .2;
+  for (const s of [-1, 1]) { b.kasten(rost, .07, 1.05, 2.3, [s * .8, 1.15, 0], [0, 0, -s * ne]); b.kasten(rost, 1.62, 1.05, .07, [0, 1.15, s * 1.12], [s * ne * .5, 0, 0]); b.kasten(stahl, .13, .12, 2.62, [s * .94, 1.68, 0]); b.kasten(stahl, 1.95, .12, .13, [0, 1.68, s * 1.24]);
+    for (const k of [-.72, 0, .72]) b.kasten(stahl, .08, 1.02, .11, [s * .87, 1.15, k], [0, 0, -s * ne]); b.kasten(dunkel, .16, .2, 2.9, [s * .55, .56, 0]); b.stab(blank, [0, .56, s * 1.4], [0, .56, s * 1.72], .05, false); b.add(dunkel, new THREE.TorusGeometry(.1, .03, 6, 12), [0, .56, s * 1.78], [PI / 2, 0, 0]); b.kasten(dunkel, 1.3, .22, .2, [0, .56, s * 1.4]); b.stab(dunkel, [-.8, .3, s * .72], [.8, .3, s * .72], .055, false);
+    for (const q of [-.72, .72]) { b.rohr(stahl, .29, .12, [s * .74, .29, q], [0, 0, PI / 2], 20); b.rohr(blank, .34, .035, [s * .67, .29, q], [0, 0, PI / 2], 20); b.rohr(dunkel, .1, .18, [s * .76, .29, q], [0, 0, PI / 2], 10); for (let k = 0; k < 5; k++) b.kasten(dunkel, .02, .3, .05, [s * .805, .29, q], [k * PI / 5, 0, 0]); } }
+  b.kasten(rost, 1.35, .08, 2.1, [0, .68, 0]); if (abs(i) % 3) for (let k = 0; k < 15; k++) b.add(stein, rockGeo(2), [rr(-.55, .55), 1.3 + rr(0, .32), rr(-.85, .85)], [rr(0, 6), rr(0, 6), 0], [rr(.18, .36), rr(.15, .3), rr(.18, .36)]);
+}
 function fass(b, x, z, y = hoehe(x, z)) { const { rost, dunkel } = mats(); b.rohr(rost, .42, 1.2, [x, y + .6, z], [0, R() * 3, 0], 16); for (const k of [.12, .6, 1.08]) b.add(dunkel, new THREE.TorusGeometry(.43, .03, 5, 18), [x, y + k, z], [PI / 2, 0, 0]); }
 
+/** Für jeden Bodenpunkt: bis zu welcher Höhe reicht der Schatten der Wände zur Sonne hin? */
+function bergschatten() {
+  const S = 3, W = 128, H = 188, h = new Float32Array(W * H), o = new Uint16Array(W * H), l = hypot(SONNE.x, SONNE.z), dx = SONNE.x / l, dz = SONNE.z / l, k = SONNE.y / l;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) h[j * W + i] = hoehe(-190 + i * S, -500 + j * S);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let m = -90; for (let t = 4; t < 130; t += 2.2) { const x = i + dx * t / S, z = j + dz * t / S; if (x < 0 || z < 0 || x >= W - 1 || z >= H - 1) break; const a = floor(x), c = floor(z), u = x - a, v = z - c, q = c * W + a; m = max(m, (h[q] * (1 - u) + h[q + 1] * u) * (1 - v) + (h[q + W] * (1 - u) + h[q + W + 1] * u) * v - k * t); } o[j * W + i] = THREE.DataUtils.toHalfFloat(m); }
+  const t = new THREE.DataTexture(o, W, H, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; BERG.value = t;
+}
+/** Büschel aus gebogenen Halmen */
+function halme() {
+  const p = [], n = [], u = [], RH = seeded(9); for (let i = 0, k0 = matchMedia('(pointer:coarse)').matches ? 15 : 26; i < k0; i++) { const a = RH() * 6.28, r = RH() * .16, h = .22 + RH() * .42, k = .1 + RH() * .3, w = .008 + RH() * .008, dx = cos(a), dz = sin(a), q = [-dz * w, dx * w]; let v = [];
+    for (let j = 0; j <= 3; j++) { const t = j / 3, x = dx * (r + k * t * t), z = dz * (r + k * t * t), y = h * t * (1 - t * .18), b = 1 - t * .92; v.push([x + q[0] * b, y, z + q[1] * b, t], [x - q[0] * b, y, z - q[1] * b, t]); }
+    for (let j = 0; j < 3; j++) for (const m of [0, 1, 2, 1, 3, 2]) { const o = v[j * 2 + m]; p.push(o[0], o[1], o[2]); n.push(dx * .4, .9, dz * .4); u.push(i / 26, o[3]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); return g;
+}
+function halmStoff() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide });
+  return chain(m, 'halm', sh => { sh.uniforms.wz = WIND.time; sh.vertexShader = 'uniform float wz;varying vec2 vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=uv;{vec3 o=instanceMatrix[3].xyz;float k=uv.y*uv.y*(.07+.05*sin(wz*2.3+o.x*.6+o.z*.4)+.03*sin(wz*5.1+uv.x*20.));transformed.x+=k;transformed.z+=k*.6;}'); sh.fragmentShader = 'varying vec2 vH;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=mix(vec3(.17,.105,.06),mix(vec3(.62,.44,.22),vec3(.44,.36,.19),fract(vH.x*7.3)),vH.y)*(.75+fract(vH.x*17.)*.5);').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); });
+}
+/** Staubkörnchen im Gegenlicht, wandern mit der Kamera */
+function flimmer() {
+  const N = 420, s = new Float32Array(N * 3).map(() => Math.random()), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s, 3));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: WIND.time, sd: { value: SONNE.clone().normalize() } },
+    vertexShader: 'uniform float t;uniform vec3 sd;varying float a;void main(){vec3 B=vec3(26.,9.,26.),w=position*B+vec3(t*.7,sin(t*.4+position.x*40.)*.5+t*.05,t*.35+cos(t*.5+position.z*30.)*.4);vec3 p=mod(w-cameraPosition,B)-B*.5+cameraPosition;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;float d=length(p-cameraPosition);a=smoothstep(13.,7.,d)*smoothstep(.6,2.5,d)*(.18+1.1*pow(max(dot((p-cameraPosition)/d,sd),0.),2.))*(.6+.4*sin(t*2.+position.y*50.));gl_PointSize=projectionMatrix[1][1]*(3.+position.y*7.)/-v.z*2.2;}',
+    fragmentShader: 'varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.74,.46)*a*smoothstep(1.,.1,r)*.55,1.);}' });
+  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 6; p.userData.noEnhance = true; return p;
+}
+
 export function baueWelt(scene) {
-  const W = { lichter: [], t: 0, blocker: [] }, m = mats(), boden = khepriBoden();
+  const W = { lichter: [], t: 0, blocker: [] }, m = mats(), boden = khepriBoden(); bergschatten();
   const g = new THREE.Mesh(gelaende(), boden); g.receiveShadow = g.castShadow = true; g.userData.noEnhance = true; scene.add(g);
   W.himmel = himmel(); scene.add(W.himmel);
   // Fernkulisse
@@ -151,9 +201,12 @@ export function baueWelt(scene) {
   for (let i = 0; i < 26; i++) { const z = rr(-22, -78), s = R() < .5 ? -1 : 1, x = mitte(z) + s * rr(9, 24); R() < .55 ? fass(b, x, z) : b.kasten(m.holz, rr(.7, 1.3), rr(.6, 1), rr(.7, 1.2), [x, hoehe(x, z) + .4, z], [0, rr(0, 3), 0]); }
   for (let i = 0; i < 16; i++) { const z = rr(-14, -100), s = i % 2 ? 1 : -1, x = mitte(z) + s * (breite(z) - rr(5, 9)), h = rr(4, 8), y = hoehe(x, z); b.rohr(m.dunkel, .17, h, [x, y + h / 2, z], [rr(-.05, .05), 0, rr(-.05, .05)], 8); b.kasten(m.dunkel, 1.5, .14, .14, [x, y + h * .9, z], [0, rr(0, 3), 0]); }
   // Minenhof: Loren, Tanks, Rohre
-  for (let i = 0; i < 9; i++) { const z = rr(-182, -246), s = i % 2 ? 1 : -1, x = mitte(z) + s * rr(17, 27), y = hoehe(x, z), r = rr(1.6, 2.7), h = rr(4, 8); b.rohr(m.rost, r, h, [x, y + h / 2, z], null, 26); b.add(m.stahl, new THREE.SphereGeometry(r, 26, 8, 0, 6.3, 0, PI / 2), [x, y + h, z], null, [1, .35, 1]); for (let k = .1; k < 1; k += .29) b.add(m.dunkel, new THREE.TorusGeometry(r + .04, .08, 6, 30), [x, y + h * k, z], [PI / 2, 0, 0]); b.stab(m.stahl, [x + r, y + .8, z], [x + s * 9, y + .8, z + 2], .2, false); W.blocker.push([x, z, r + .4]); }
-  for (let i = 0; i < 12; i++) { const z = rr(-180, -262), x = mitte(z) + rr(-22, 22), y = hoehe(x, z); if (abs(x - mitte(z)) < 6) continue; b.in([x, y, z], [0, rr(0, 6), rr(-.1, .1)], 1, () => { b.kasten(m.rost, 1.7, 1.1, 2.4, [0, .95, 0]); for (const p of [-.75, .75]) for (const q of [-.8, .8]) b.rohr(m.dunkel, .28, .14, [p, .28, q], [0, 0, PI / 2], 12); }); W.blocker.push([x, z, 1.5]); }
-  for (let z = -170; z > -286; z -= 1.3) { const x = mitte(z) - 5; b.kasten(m.holz, 2.2, .12, .32, [x, hoehe(x, z) + .03, z], [0, rr(-.06, .06), 0]); }
+  for (let i = 0; i < 9; i++) { const z = rr(-182, -246), s = i % 2 ? 1 : -1, x = mitte(z) + s * rr(17, 27), y = hoehe(x, z), r = rr(1.6, 2.7), h = rr(4, 8); b.rohr(m.rost, r, h, [x, y + h / 2, z], null, 26); b.add(m.stahl, new THREE.SphereGeometry(r, 26, 8, 0, 6.3, 0, PI / 2), [x, y + h, z], null, [1, .35, 1]); for (let k = .1; k < 1; k += .29) b.add(m.dunkel, new THREE.TorusGeometry(r + .04, .08, 6, 30), [x, y + h * k, z], [PI / 2, 0, 0]); b.stab(m.stahl, [x + r, y + .8, z], [x + s * 9, y + .8, z + 2], .2, false); b.rohr(m.stein, r * 1.12, .5, [x, y + .1, z], null, 26);
+    b.in([x, y, z], [0, s > 0 ? -PI / 2 + .5 : PI / 2 - .5, 0], 1, () => { for (const q of [-.24, .24]) b.stab(m.dunkel, [q, .2, r + .16], [q, h + .5, r + .16], .03); for (let k = .5; k < h + .4; k += .34) b.stab(m.dunkel, [-.24, k, r + .16], [.24, k, r + .16], .018, false); b.rohr(m.rost, .2, .4, [.95, 1.3, r * .86], [PI / 2, 0, 0], 14); b.rohr(m.blank, .28, .07, [.95, 1.3, r * .86 + .2], [PI / 2, 0, 0], 14); b.add(m.tuchR, new THREE.TorusGeometry(.2, .025, 6, 20), [.95, 1.3, r * .86 + .34]); b.stab(m.dunkel, [.75, 1.3, r * .86 + .34], [1.15, 1.3, r * .86 + .34], .018, false); }); W.blocker.push([x, z, r + .4]); }
+  for (let i = 0; i < 12; i++) { const z = rr(-180, -262), x = mitte(z) + rr(-22, 22), y = hoehe(x, z); if (abs(x - mitte(z)) < 6) continue; b.in([x, y, z], [0, rr(0, 6), rr(-.06, .06)], 1, () => lore(b, i)); W.blocker.push([x, z, 1.5]); }
+  { const at = (z, s) => { const x = mitte(z) - 5 + s; return [x, hoehe(mitte(z) - 5, z) + .2, z]; }; for (let z = -168; z > -288; z -= .78) { const p = at(z, 0); b.kasten(m.holz, 2.3 + rr(-.15, .15), .16, .3, [p[0], p[1] - .14, z], [rr(-.02, .02), rr(-.05, .05), rr(-.02, .02)]); }
+    for (let z = -168; z > -288; z -= 2) for (const s of [-.72, .72]) { b.stab(m.blank, at(z, s), at(z - 2, s), .035); b.stab(m.rost, at(z, s).map((v, i) => i === 1 ? v - .06 : v), at(z - 2, s).map((v, i) => i === 1 ? v - .06 : v), .055); }
+    for (const z of [-196, -231, -262]) { const p = at(z, 0); b.in([p[0], p[1] + .02, z], [0, -.05, 0], 1, () => lore(b, z)); W.blocker.push([p[0], z, 1.5]); } }
   // Tor zur Arena
   { const z = ORT.tor, x = mitte(z), y = hoehe(x, z) - 1; for (const s of [-1, 1]) { b.kasten(m.stein, 5, 20, 6, [x + s * 10, y + 10, z]); b.kasten(m.rost, 5.6, 1.4, 6.6, [x + s * 10, y + 14, z]); b.kasten(m.lampe, .5, .9, .2, [x + s * 7.4, y + 9, z + 2]); W.lichter.push(new THREE.Vector3(x + s * 7, y + 8, z + 3)); } b.kasten(m.rost, 27, 3, 4, [x, y + 20.5, z]); b.kasten(m.dunkel, 24, 1, 5, [x, y + 18.6, z]); for (let i = -4; i < 5; i++) b.stab(m.dunkel, [x + i * 1.6, y + 18, z], [x + i * 1.6, y + rr(11, 15), z], .06); }
   // Arena: Krails Verladeplatz – Prangerbalken, Käfigwagen, Masten
@@ -165,6 +218,11 @@ export function baueWelt(scene) {
   for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(hoehe(x + 1.5, z) - hoehe(x - 1.5, z)) + abs(hoehe(x, z + 1.5) - hoehe(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); n++; const fk = `${Math.floor(-z / 70)}${gr > 1 ? 'a' : 'b'}`; (felder[fk] ||= []).push(D.matrix.clone()); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
   for (const k in felder) { const m = new THREE.InstancedMesh(fg[k.endsWith('a') ? 0 : 1], boden, felder[k].length); felder[k].forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = k.endsWith('a'); m.receiveShadow = true; m.userData.noEnhance = true; scene.add(m); }
 
+  // Kiesel, Schutt und trockenes Gras, abschnittsweise damit nur Sichtbares gezeichnet wird
+  { const kg = rockGeo(1), hg = halme(), hm = halmStoff(); kg.deleteAttribute('uv1');
+    const streue = (geo, mat, je, fn, schatten) => { for (let a = 0; a < 6; a++) { const l = []; for (let i = 0; i < je * 3 && l.length < je; i++) { const z = 6 - (a + R()) * 70, w = breite(z), x = mitte(z) + rr(-w - 2, w + 2); if (z < ORT.kante + 1 && z > ORT.drueben - 1 || abs(hoehe(x + .6, z) - hoehe(x - .6, z)) > 1.1) continue; if (!fn(x, z, abs(x - mitte(z)), w)) continue; D.position.y = hoehe(x, z) + D.position.y; D.position.x = x; D.position.z = z; D.updateMatrix(); l.push(D.matrix.clone()); } const q = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((x, i) => q.setMatrixAt(i, x)); q.receiveShadow = true; q.castShadow = schatten; q.userData.noEnhance = true; scene.add(q); } };
+    streue(kg, boden, 520, (x, z, d, w) => { if (R() > .25 + d / w) return false; const g = R() ** 3 * .2 + .03; D.position.set(0, g * .1, 0); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(g * rr(.8, 1.5), g * rr(.5, .9), g * rr(.8, 1.3)); return true; }, false);
+    streue(hg, hm, 330, (x, z, d, w) => { if (d < 5 || noise3(x * .12, 21, z * .12) < .5) return false; const g = rr(.55, 1.25); D.position.set(0, -.03, 0); D.rotation.set(0, R() * 6, 0); D.scale.set(g, g * rr(.7, 1.2), g); return true; }, false); W.halme = hm; }
   // Bruchwand vor der Kammer: geschichtete Platten, dahinter Dunkel
   { const [bx, bz] = KAMMER.wand, G = new THREE.Group(), geo = rockGeo(5), RB = seeded(77), q = (a, b) => a + RB() * (b - a); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(geo, boden); o.position.set(bx + q(-1, 1), hoehe(bx, bz) + q(0, 4.6), bz + q(-3.4, 3.4)); o.rotation.set(q(0, 6), q(0, 6), q(0, 6)); o.scale.set(q(.8, 1.4), q(.7, 1.3), q(.9, 1.7)); o.castShadow = o.receiveShadow = true; o.userData.noEnhance = true; G.add(o); } scene.add(G); const bl = [bx, bz, 3.6]; W.bruch = { p: new THREE.Vector3(bx, hoehe(bx, bz), bz), kraft: 3, zu: true, G, bl }; W.blocker.push(bl); }
   W.brichAuf = () => { const B = W.bruch; if (!B.zu) return; B.zu = false; scene.remove(B.G); W.blocker.splice(W.blocker.indexOf(B.bl), 1); };
@@ -172,6 +230,7 @@ export function baueWelt(scene) {
   W.zug = zug(); W.zug.rotation.y = PI / 2; W.zug.position.set(-200, W.gleisY, W.gleisZ); scene.add(W.zug);
   // Staubschwaden
   for (const [x, y, z, sx, sz] of [[0, 0, -30, 26, 20], [0, 0, -80, 20, 20], [0, -26, -138, 60, 14], [0, 0, -210, 34, 34], [0, 0, -350, 50, 50]]) { const p = particleField({ pos: [x, y + .6, z], n: 46, spread: [sx, .8, sz], rise: 2.6, out: 7, size: 13, life: 15, color: 0x9c8d7e, alpha: y < -5 ? .14 : .05 }); scene.add(p); }
+  scene.add(flimmer());
   // Lampenlicht: nur wenige echte Lichter, sie springen zu den nächsten Laternen
   W.lampen = Array.from({ length: 5 }, () => { const l = punktlicht(0xffa552, 0, 15, 1.7); scene.add(l); return l; });
   W.update = (dt, t, f) => {

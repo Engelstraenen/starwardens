@@ -1,4 +1,5 @@
 // Materialien nach Bibel: geschwärzter Stahl, matter Rost, Felsgrau, Eisenbraun, grobe Stoffe
+import { alsFigur } from './gemalt.js';
 import * as THREE from 'three';
 import { chain, noiseTex } from './kit/realism.js';
 
@@ -17,23 +18,59 @@ const VMAIN = lokal => `#include <project_vertex>
   #ifdef USE_INSTANCING
   ${lokal ? '' : 'q=instanceMatrix*q;nn=mat3(instanceMatrix)*nn;'}
   #endif
-  ${lokal ? '' : 'q=modelMatrix*q;nn=mat3(modelMatrix)*nn;'}sP=q.xyz;sN=nn;}`;
-const BUMP = `vec3 sBump(vec3 P,vec3 n,float h){vec3 sx=dFdx(P),sy=dFdy(P),r1=cross(sy,n),r2=cross(n,sx);float d=dot(sx,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-g+1e-9);}`;
+  ${lokal ? '' : 'q=modelMatrix*q;nn=mat3(modelMatrix)*nn;'}sP=q.xyz;sN=nn;
+  #ifdef USE_INSTANCING_COLOR
+  sP+=instanceColor*31.;   // jede Instanz bekommt eigene Flecken
+  #endif
+  }`;
+// Reliefkarten tragen die Neigung in RG; von drei Seiten aufgetragen und zurück in den Raum gedreht
+const RELIEF = `vec3 rel(vec2 a,vec2 b,vec2 c,vec3 w){return vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z;}`;
 
-/** Metall mit Patina: Grundfarbe, Rostnester, blanke Kanten, Laufspuren. lokal=true für bewegte Teile */
-export function patina({ farbe = 0x3a3836, rost = 0x5a3a26, menge = .5, rau = .62, metall = .75, mass = 1, lokal = false, ...o } = {}) {
-  const m = new THREE.MeshStandardMaterial({ color: farbe, metalness: metall, roughness: rau, ...o }), r = new THREE.Color(rost);
-  return chain(m, ['pat', rost, menge, mass, lokal].join(), sh => {
-    sh.uniforms.sNoise = { value: noiseTex() };
-    sh.vertexShader = VARY + sh.vertexShader.replace('#include <project_vertex>', VMAIN(lokal));
-    sh.fragmentShader = `uniform sampler2D sNoise;${VARY}${BUMP}
-      vec4 tri(vec3 p,vec3 n){vec3 b=pow(abs(n),vec3(4.));b/=b.x+b.y+b.z+1e-5;return texture2D(sNoise,p.zy)*b.x+texture2D(sNoise,p.xz)*b.y+texture2D(sNoise,p.xy)*b.z;}\n` +
+/** Schattenhöhe der Felswände: unter diesem Wert liegt ein Punkt im Bergschatten. So bleibt die Ferne beschattet, auch wo die Schattenkarte endet */
+export const BERG = { value: null };
+const FERN = 'uniform sampler2D sBerg;float berg(vec3 p){return smoothstep(-1.6,1.6,p.y-texture2D(sBerg,(p.xz-vec2(-191.5,-501.5))/vec2(384.,564.)).r);}\n';
+const fernschatten = t => t.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap/, 'directLight.color*=berg(sP);directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'));
+
+/** Metall, Stein, Holz mit Patina: Rostnester, Kratzer, blanke Kanten, Laufspuren. lokal=true für bewegte Teile
+ *  art: 'blech' (Platten mit Fugen und Nieten), 'quader' (Mauerwerk), 'bohle' (Bretter); wirkt auf Bauteile aus dem Baukasten (Attribut pl) */
+export function patina({ farbe = 0x3a3836, rost = 0x5a3a26, menge = .5, rau = .62, metall = .75, mass = 1, lokal = false, figur = lokal, art = 'blech', ...o } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: farbe, metalness: metall, roughness: rau, ...o }), r = new THREE.Color(rost), F = v => v.toFixed(4), stein = art === 'quader', holz = art === 'bohle';
+  if (figur) alsFigur(m);
+  return chain(m, ['pat', rost, menge, mass, lokal, art].join(), sh => {
+    if (!lokal) { sh.uniforms.sBerg = BERG; sh.fragmentShader = FERN + fernschatten(sh.fragmentShader); }
+    Object.assign(sh.uniforms, { sNoise: { value: noiseTex() }, sBC: { value: tex('blech_col') }, sBN: { value: tex(stein ? 'bruch_nr' : 'blech_nr') }, sRC: { value: tex('rostblech_col', true) } });
+    sh.vertexShader = 'attribute vec4 pl;varying vec4 vPl;' + VARY + sh.vertexShader.replace('#include <project_vertex>', VMAIN(lokal) + '\nvPl=pl;');
+    sh.fragmentShader = `uniform sampler2D sNoise,sBC,sBN,sRC;varying vec4 vPl;${VARY}${RELIEF}
+      vec4 tri(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy)*b.x+texture2D(t,p.xz)*b.y+texture2D(t,p.xy)*b.z;}
+      float z1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.85);}\n` +
       sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {vec3 q=sP*${mass.toFixed(3)},gn=normalize(sN);vec4 a=tri(q*.13,gn),b=tri(q*.71,gn),c=tri(vec3(q.x*1.9,q.y*.17,q.z*1.9),gn);
-       float ro=smoothstep(${(.86 - menge * .55).toFixed(3)},${(1.05 - menge * .42).toFixed(3)},a.r*.55+b.r*.45+(c.r-.5)*.35);
-       diffuseColor.rgb*=.7+b.r*.6;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${r.r.toFixed(4)},${r.g.toFixed(4)},${r.b.toFixed(4)})*(.45+b.r*1.1),ro*.92);
-       metalnessFactor*=1.-ro*.85;roughnessFactor=clamp(mix(roughnessFactor+(b.r-.5)*.35,.95,ro),.12,1.);
-       normal=sBump(-vViewPosition,normal,(b.r*.02+b.a*.0015)*${(1 / mass).toFixed(3)}+ro*.012);}`);
+      {vec3 q=sP*${mass.toFixed(3)},gn=normalize(sN),w=pow(abs(gn),vec3(6.));w/=w.x+w.y+w.z+1e-5;
+       vec3 q1=q*${stein ? '.23' : '.31'},q2=q*${stein ? '.71' : '1.17'};
+       vec4 a=tri(sNoise,q*.13,w),k=tri(sBC,q2,w),lf=texture2D(sNoise,vec2((q.x+q.z*.83)*1.3,q.y*.11));
+       vec4 nx=texture2D(sBN,q1.zy),ny=texture2D(sBN,q1.xz),nz=texture2D(sBN,q1.xy),mx=texture2D(sBN,q2.zy),my=texture2D(sBN,q2.xz),mz=texture2D(sBN,q2.xy);
+       float rn=(nx.b*w.x+ny.b*w.y+nz.b*w.z)*.6+(mx.b*w.x+my.b*w.y+mz.b*w.z)*.4;
+       // Platten: Fugen, Nietreihen, Kanten; vPl = Lage auf der Fläche und halbe Ausdehnung in Metern
+       vec2 fu=vec2(0.);float kante=0.,tief=0.,ecke=0.,ton=0.;
+       if(vPl.z>0.){vec2 H=vPl.zw,P=vPl.xy;
+        ${stein ? 'vec2 Z=vec2(1.7,.82);float rh=floor((P.y+H.y)/Z.y);P.x+=mod(rh,2.)*.85;' : holz ? 'vec2 Z=H.x>H.y?vec2(3.1,.3):vec2(.3,3.1);' : 'vec2 Z=2.*H/max(vec2(1.),floor(2.*H/1.55+.35));'}
+        vec2 c=(P+H)/Z,id=floor(c),f=(fract(c)-.5)*Z,ad=Z*.5-abs(f);float px=fwidth(P.x)+fwidth(P.y);
+        float n0=(a.r-.5)*.05,d=min(ad.x,ad.y),dr=min(H.x-abs(vPl.x),H.y-abs(vPl.y));ton=z1(id+floor(H*7.))-.5;
+        float b=${stein ? '.028' : holz ? '.012' : '.009'},sicht=1.-smoothstep(b*1.5,b*7.,px);
+        tief=(1.-smoothstep(b*.3,b+px,d+n0*${stein ? '.6' : '.06'}))*mix(.35,1.,sicht);
+        float s=smoothstep(b*3.+px,b*.6,d)*sicht;fu=(ad.x<ad.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y)))*s*${stein ? '1.1' : '.8'};
+        float kb=min(.05,min(H.x,H.y)*.3);kante=smoothstep(kb*(1.+a.r),.0,dr+n0*kb*20.)+smoothstep(kb,kb*.24,d)*.45*sicht;ecke=smoothstep(.55,.0,dr);
+        ${stein || holz ? '' : `if(min(Z.x,Z.y)>.5){vec2 g=ad.x<ad.y?vec2(ad.x-.075,mod(f.y+Z.y*.5,.155)-.0775):vec2(mod(f.x+Z.x*.5,.155)-.0775,ad.y-.075);float R=length(g);if(R<.034){float v=smoothstep(.034,.02,R)*(1.-smoothstep(.01,.04,px));vec2 gg=(ad.x<ad.y?vec2(-sign(f.x)*g.x,g.y):vec2(g.x,-sign(f.y)*g.y))/max(R,.004);fu+=gg*v*smoothstep(.0,.02,R)*.95;kante=max(kante,v*.45);}tief=max(tief,smoothstep(.05,.03,R)*smoothstep(.02,.034,R)*.5*(1.-smoothstep(.01,.04,px)));}`}
+       }
+       float ro=smoothstep(${F(.92 - menge * .62)},${F(1.12 - menge * .5)},a.r*.42+rn*.5+(lf.r-.5)*.34+ecke*.13+tief*.2);
+       diffuseColor.rgb*=(.72+k.r*.42+a.r*.16)*(1.+ton*${stein ? '.42' : holz ? '.55' : '.22'});
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${F(r.r)},${F(r.g)},${F(r.b)})*(.35+k.b*1.1+(rn-.5)*.5)${stein || holz ? '' : '*mix(vec3(1.),tri(sRC,q*.42,w).rgb*vec3(8.,11.,13.),.55)'},ro*.94);
+       float bl=clamp(kante*(.35+k.r*.9)+k.g*.55*(1.-ro),0.,1.)*${stein ? '.4' : holz ? '.3' : '(1.-ro*.45)'};
+       diffuseColor.rgb=mix(diffuseColor.rgb,${stein || holz ? 'diffuseColor.rgb*1.7+.02' : 'vec3(.42,.39,.355)'},bl*.75);diffuseColor.rgb*=1.-tief*.8;
+       ${lokal ? '' : 'float sta=smoothstep(.55,.95,gn.y+(a.r-.5)*.4)*.62;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.205,.142)*(.7+k.b*.5),sta);ro=max(ro,sta);'}
+       metalnessFactor=mix(metalnessFactor*(1.-ro*.88),${stein || holz ? '0.' : '.95'},bl*.7);roughnessFactor=clamp(mix(roughnessFactor+(k.b-.5)*.5+(k.r-.5)*.18,.94,ro)-bl*.22,.14,1.);
+       vec3 rl=rel(nx.rg*2.-1.,ny.rg*2.-1.,nz.rg*2.-1.,w)*${stein ? '1.3' : '.75'}+rel(mx.rg*2.-1.,my.rg*2.-1.,mz.rg*2.-1.,w)*${stein ? '.9' : '.6'}*(.45+ro);
+       ${lokal ? '{vec3 X=dFdx(sP),Y=dFdy(sP),U=dFdx(-vViewPosition),V=dFdy(-vViewPosition);float xx=dot(X,X),yy=dot(Y,Y),xy=dot(X,Y),D=max(xx*yy-xy*xy,1e-20),p1=dot(rl,X),p2=dot(rl,Y);normal=normalize(normal+(U*(p1*yy-p2*xy)+V*(p2*xx-p1*xy))/D*sqrt(sqrt(D/max(dot(cross(U,V),cross(U,V)),1e-20))));}' : 'normal=normalize(normal+mat3(viewMatrix)*rl);'}
+       if(dot(fu,fu)>0.){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition);vec2 u1=dFdx(vPl.xy),u2=dFdy(vPl.xy);float D=u1.x*u2.y-u2.x*u1.y;vec3 tg=normalize((X*u2.y-Y*u1.y)*sign(D)),bt=normalize((Y*u1.x-X*u2.x)*sign(D));normal=normalize(normal+tg*fu.x+bt*fu.y);}}`);
   });
 }
 
@@ -43,28 +80,53 @@ export function stoff(farbe, o = {}) {
   return new THREE.MeshStandardMaterial({ color: farbe, map: d, normalMap: n, roughness: .95, side: THREE.DoubleSide, ...o });
 }
 
-/** Fels und Boden in einem: Schichten nach Höhe, Sand auf Flächen, Fels triplanar */
+/** Fels und Boden in einem: geschichteter Fels an Wänden, Sand mit Kieseln auf Flächen, Fahrspuren auf dem Weg */
 export function khepriBoden(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0, ...o });
   return chain(m, 'khepri', sh => {
-    Object.assign(sh.uniforms, { sNoise: { value: noiseTex() }, sD: { value: tex('mossy_rock_diff') }, sNor: { value: tex('mossy_rock_nor_gl') } });
+    sh.fragmentShader = FERN + fernschatten(sh.fragmentShader);
+    Object.assign(sh.uniforms, { sBerg: BERG, sNoise: { value: noiseTex() }, sD: { value: tex('fels_col', true) }, sNor: { value: tex('fels_nr') }, sBC: { value: tex('bruch_col', true) }, sBN: { value: tex('bruch_nr') }, sTC: { value: tex('schotter_col', true) }, sTN: { value: tex('schotter_nr') }, sSC: { value: tex('sand_col', true) }, sSN: { value: tex('sand_nr') } });
     sh.vertexShader = VARY + sh.vertexShader.replace('#include <project_vertex>', VMAIN(false));
-    sh.fragmentShader = `uniform sampler2D sNoise,sD,sNor;${VARY}${BUMP}
-      vec3 T(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xz).rgb*b.y+texture2D(t,p.xy).rgb*b.z;}\n` +
+    sh.fragmentShader = `uniform sampler2D sNoise,sD,sNor,sSC,sSN,sBC,sBN,sTC,sTN;${VARY}${RELIEF}
+      // Gebrochener Fels: jeder Block hat seine eigene Fläche, dazwischen klaffen Risse. xyz = Neigung, w = Abstand zum Riss
+      vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+      vec4 bloecke(vec3 p,out float ton){vec3 i0=floor(p-.5),k1=vec3(0.),q1=vec3(0.),q2=vec3(0.);float d1=9.,d2=9.;for(int n=0;n<8;n++){vec3 c=i0+vec3(n&1,(n>>1)&1,(n>>2)&1),q=c+.5+(h3(c)-.5)*.72-p;float d=dot(q,q);if(d<d1){d2=d1;q2=q1;d1=d;k1=c;q1=q;}else if(d<d2){d2=d;q2=q;}}vec3 h=h3(k1+7.3);ton=h.z;return vec4(h-.5,dot(.5*(q1+q2),normalize(q2-q1+1e-5)));}
+      vec3 T(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xz).rgb*b.y+texture2D(t,p.xy).rgb*b.z;}
+      vec3 ao3;vec3 Tn(sampler2D t,vec3 p,vec3 b){vec3 x=texture2D(t,p.zy).rgb,y=texture2D(t,p.xz).rgb,z=texture2D(t,p.xy).rgb;ao3=vec3(x.b*b.x+y.b*b.y+z.b*b.z);return rel(x.rg*2.-1.,y.rg*2.-1.,z.rg*2.-1.,b);}\n` +
       sh.fragmentShader.replace('#include <normal_fragment_maps>', `
-      {vec3 gn=normalize(sN),b=pow(abs(gn),vec3(5.));b/=b.x+b.y+b.z;
-       float n0=texture2D(sNoise,sP.xz*.006).r,n1=texture2D(sNoise,(sP.xz+sP.y*.7)*.031).r,n2=T(sNoise,sP*.19,b).r,n3=T(sNoise,sP*.9,b).r;
-       float g1=dot(T(sD,sP*.085,b),vec3(.33)),g2=dot(T(sD,sP*.42,b),vec3(.33));
-       float flach=smoothstep(.62,.86,gn.y+(n2-.5)*.22);
-       float y=sP.y+(n1-.5)*7.+(n2-.5)*1.6,s1=texture2D(sNoise,vec2(y*.021,.3)).r,s2=texture2D(sNoise,vec2(y*.11,.7)).r;
-       vec3 fels=mix(vec3(.092,.062,.049),vec3(.255,.172,.130),s1);fels=mix(fels,vec3(.205,.192,.182),smoothstep(.55,.85,s2)*.65);fels*=.35+g1*1.5+g2*.75;
-       vec2 qx=vec2(sP.x+sP.z*.6,sP.z-sP.x*.35);float streif=texture2D(sNoise,qx*.017+vec2(sP.y*.0009,n1*.05)).r*.6+texture2D(sNoise,qx*.061+sP.y*.0031).r*.4;fels*=mix(1.12,.6,smoothstep(.4,.72,streif)*(1.-flach));
-       float ri=abs(n2-.5)*2.;fels*=mix(.55,1.,smoothstep(.02,.16,ri));
-       vec3 sand=mix(vec3(.165,.112,.083),vec3(.275,.208,.162),n0*.6+n1*.4)*(.72+n3*.35+g2*.35);
-       sand=mix(sand,vec3(.10,.07,.052),smoothstep(.58,.8,n1)*.55);
-       diffuseColor.rgb=mix(fels,sand,flach);roughnessFactor=mix(.86,.97,flach);
-       vec3 t=T(sNor,sP*.21,b)*2.-1.,t2=T(sNor,sP*.063,b)*2.-1.;vec3 w=normalize(gn+(vec3(t.x,0.,t.y)*b.y+vec3(0.,t.y,t.x)*b.x+vec3(t.x,t.y,0.)*b.z)*mix(1.5,.45,flach)+(vec3(t2.x,0.,t2.y)*b.y+vec3(0.,t2.y,t2.x)*b.x+vec3(t2.x,t2.y,0.)*b.z)*mix(1.6,.3,flach));
-       normal=normalize((viewMatrix*vec4(w,0.)).xyz);
-       float nah=1.-smoothstep(10.,45.,length(vViewPosition));if(nah>0.)normal=sBump(-vViewPosition,normal,(n3*.05+g2*.05)*nah);}`);
+      {vec3 gn=normalize(sN),b=pow(abs(gn),vec3(5.));b/=b.x+b.y+b.z;float fern=length(vViewPosition),nah=1.-smoothstep(25.,90.,fern);
+       vec4 N0=texture2D(sNoise,sP.xz*.006),N1=texture2D(sNoise,(sP.xz+sP.y*.7)*.031);float n0=N0.r,n1=N1.r,n2=T(sNoise,sP*.19,b).r;
+       float flach=smoothstep(.60,.84,gn.y+(n2-.5)*.26);vec3 rl=vec3(0.),col=vec3(0.);float ru=.95;
+       if(flach<.999){ // Fels: Schichtbänke mit harten Kanten, Bruchrelief in drei Größen
+        // Fels: fotografierte Schichtwand in zwei Größen, Bruchflächen für die Nähe, Bänke wechseln in Ton und Härte
+        float y=sP.y+(n1-.5)*2.2,lage=y*.31,li=floor(lage),lf=fract(lage),uz=mix(fract(sin(li*91.7)*437.5),fract(sin((li+1.)*91.7)*437.5),smoothstep(.75,1.,lf)),s1=texture2D(sNoise,vec2(y*.013,.3)).r;
+        vec3 v=vec3(sP.x+(n0-.5)*9.,sP.y+(n1-.5)*1.6,sP.z+(n0-.5)*9.);vec3 D1=T(sD,v*.064,b),D2=T(sD,v*.23+.31,b),D3=T(sBC,sP*.47,b);
+        vec3 f=mix(D1,D2,.42+(n2-.5)*.5);float hl=dot(f,vec3(.33));f=mix(vec3(hl),f,.62)*vec3(1.12,1.04,1.)*1.18;f*=mix(vec3(1.),D3/vec3(.24,.17,.12),.45*nah);
+        f=mix(f,vec3(hl)*vec3(1.45,1.22,1.04)+.03,smoothstep(.45,.95,uz)*.45);f*=.74+s1*.36+uz*.16;
+        float streif=texture2D(sNoise,vec2((sP.x+sP.z*.7)*.021+n1*.12+n2*.02,sP.y*.006)).r;f*=mix(1.06,.74,smoothstep(.5,.8,streif));
+        f=mix(f,vec3(.40,.285,.20),smoothstep(.25,.75,gn.y)*.5*n2);
+        rl=Tn(sNor,v*.064,b)*1.35;float ao=ao3.x;rl+=Tn(sNor,v*.23+.31,b)*1.15;ao*=mix(1.,ao3.x,.7);if(nah>0.){rl+=Tn(sBN,sP*.47,b)*1.*nah;}
+        f*=.35+ao*.75;
+        {vec3 wz=vec3(n1-.5,n2-.5,n0-.5);float t1,t2=.5,px=fern*.0011;vec4 B1=bloecke((sP+wz*3.4)*vec3(.26,.17,.26),t1);vec4 B2=vec4(0.,0.,0.,1.);if(nah>0.)B2=bloecke((sP+wz.zxy*1.5)*vec3(.95,.62,.95)+4.,t2);
+         float r1=smoothstep(.042+px*.9,.008,B1.w+(n2-.5)*.05),r2=smoothstep(.050+px,.010,B2.w+(n2-.5)*.07)*nah*step(.38,t1);
+         rl=rl*.42+B1.xyz*vec3(2.,1.5,2.)+B2.xyz*vec3(.85,.7,.85)*nah;f=mix(f,vec3(dot(f,vec3(.33)))*vec3(1.16,1.02,.84),.4);f*=(.60+t1*.78)*(.80+t2*.40);f*=1.+.35*smoothstep(.13,.05,B1.w)*(1.-r1);f*=1.-.88*max(r1,r2*.8);}
+        col=f;ru=.86;rl*=1.-flach;}
+       if(flach>.001){ // Boden: zwei verdrehte Lagen gegen sichtbare Wiederholung
+        vec2 u1=sP.xz*.27,u2=mat2(.8,.6,-.6,.8)*sP.xz*.105+.37;float mi=smoothstep(.42,.6,n1+(n2-.5)*.3);
+        vec3 c1=texture2D(sSC,u1).rgb,c2=texture2D(sSC,u2).rgb;vec3 r1=texture2D(sSN,u1).rgb,r2=texture2D(sSN,u2).rgb;
+        vec3 s=mix(c1,c2,mi*.6+.12)*mix(vec3(.56,.54,.53),vec3(.88,.89,.88),smoothstep(.2,.8,n0*.5+n1*.5));vec2 q1=r1.rg*2.-1.,q2=r2.rg*2.-1.;q2=mat2(.8,-.6,.6,.8)*q2;
+        vec2 qr=q1*(1.1-mi*.5)*mix(.35,1.,nah)+q2*.8;
+        // Wellen vom Wind auf offenen Flächen, dunkle Fahrspuren längs des Wegs
+        float wi=smoothstep(.52,.72,n0+(n1-.5)*.4),wp=dot(sP.xz,vec2(.82,.57))*7.5+n1*17.+n2*3.,wn=(1.-smoothstep(12.,34.,fern))*wi*.35;qr+=vec2(.82,.57)*cos(wp)*.34*wn;s*=1.+sin(wp)*.07*wn;
+        float sc=smoothstep(.50,.66,n1*.6+n2*.4+(.5-n0)*.35);if(sc>.01){vec3 tc=texture2D(sTC,sP.xz*.33).rgb,tn=texture2D(sTN,sP.xz*.33).rgb;float th=clamp(sc*1.7-(1.-tn.b)*1.1,0.,1.);s=mix(s,tc*vec3(1.12,.95,.82)*(.55+tn.b*.6),th);qr=mix(qr,(tn.rg*2.-1.)*1.25*mix(.4,1.,nah),th);}
+        float mz=sP.z>-120.?9.*sin(sP.z*.035)*(1.-smoothstep(-40.,0.,sP.z)):sP.z<-164.&&sP.z>-290.?7.*sin((sP.z+164.)*.05):0.,xw=sP.x-mz-(n1-.5)*2.6;
+        float weg=(1.-smoothstep(3.,7.5,abs(xw)))*step(-300.,sP.z)*step(-60.,sP.y),sp=max(smoothstep(.42,.12,abs(abs(xw-.6)-1.05)),smoothstep(.36,.1,abs(abs(xw+1.7)-1.0))*.7)*weg;sp*=.45+n2*.7;
+        s=mix(s,s*vec3(.80,.77,.74),weg*.5);s*=1.-sp*.42;float pr=step(.35,fract(sP.z*2.6+abs(fract(xw*4.)-.5)*1.4));s*=1.-sp*pr*.16*nah;
+        s=mix(s,vec3(.17,.125,.098),smoothstep(.62,.84,n0+(n2-.5)*.25)*.5);
+        // Alte Steinplatten unter dem Sand: gerissen, verschoben, mit hellen Bruchkanten
+        {float tp;vec4 P=bloecke(vec3(sP.x+(n1-.5)*4.,0.,sP.z+(n2-.5)*2.4)*vec3(.34,1.,.34)+vec3(0.,.5,0.),tp);float pl=smoothstep(.40,.58,n0*.45+n1*.55+(tp-.5)*.30),ri=smoothstep(.034+fern*.0012,.008,P.w+(n2-.5)*.05)*(1.-smoothstep(35.,90.,fern));
+         s=mix(s,vec3(dot(s,vec3(.33)))*vec3(1.05,.98,.88)*(.62+tp*.62),pl*.72);s*=1.+pl*.30*smoothstep(.12,.05,P.w)*(1.-ri);s*=1.-ri*mix(.18,.82,pl);qr=mix(qr,qr*.45+P.xz*.55,pl);}
+        col=mix(col,s,flach);ru=mix(ru,.97-r1.b*.2,flach);rl+=vec3(qr.x,0.,qr.y)*flach;}
+       diffuseColor.rgb=col;roughnessFactor=ru;normal=normalize((viewMatrix*vec4(normalize(gn+rl),0.)).xyz);}`);
   });
 }

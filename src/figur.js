@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { ruestStoff, BLITZ } from './ruestung.js';
 
 let GLTF = null; const DATEN = {};
 function glb(json, bin) {
@@ -19,20 +20,18 @@ export async function ladeSkelett() {
   GLTF = await new GLTFLoader().parseAsync(glb(json, bin), '');
   return GLTF;
 }
+async function ladeNetz(name) {
+  const [k, b] = await Promise.all([fetch(`assets/models/${name}.json`).then(r => r.json()), fetch(`assets/models/${name}.bin`).then(r => r.arrayBuffer())]), g = new THREE.BufferGeometry(), T = Object.fromEntries(k.teile.map(([n, o, l]) => [n, [o, l]])), A = (n, C) => new C(b, T[n][0], T[n][1]), S = (n, m, C, z, norm) => T[n] && g.setAttribute(m, new THREE.BufferAttribute(A(n, C), z, norm));
+  const pi = A('position', Int16Array), pf = new Float32Array(pi.length); for (let i = 0; i < pi.length; i++) pf[i] = pi[i] / 32767 * k.mass; g.setAttribute('position', new THREE.BufferAttribute(pf, 3));   // in Metern, damit Skelett und Netz dieselben Einheiten haben
+  S('normal', 'normal', T.farbe || !k.hoehe ? Int16Array : Int8Array, 3, true); S('uv', 'uv', Uint16Array, 2, true); S('farbe', 'farbe', Uint8Array, 3, true); S('mt', 'mt', Uint8Array, 4, true); S('pl', 'pl', Int16Array, 4, true); S('gelenk', 'skinIndex', Uint8Array, 4); S('gewicht', 'skinWeight', Uint8Array, 4, true);
+  g.setIndex(new THREE.BufferAttribute(A('index', Uint32Array), 1)); g.computeBoundingSphere(); return { k, g };
+}
+const karten = name => Promise.all(['', '_nor', '_orm'].map(e => new THREE.TextureLoader().loadAsync(`assets/tex/${name}${e}.webp`).then(t => { if (!e) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; })));
 export async function ladeFigur(name) {
-  const [k, b, map] = await Promise.all([fetch(`assets/models/${name}.json`).then(r => r.json()), fetch(`assets/models/${name}.bin`).then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(`assets/tex/${name}.webp`)]);
-  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-  const T = Object.fromEntries(k.teile.map(([n, o, l]) => [n, [o, l]]));
-  const A = (n, C) => new C(b, T[n][0], T[n][1]), g = new THREE.BufferGeometry();
-  // Positionen auf Meter bringen, damit Skelett und Netz dieselben Einheiten haben
-  const pi = A('position', Int16Array), pf = new Float32Array(pi.length); for (let i = 0; i < pi.length; i++) pf[i] = pi[i] / 32767 * k.mass;
-  g.setAttribute('position', new THREE.BufferAttribute(pf, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(A('uv', Uint16Array), 2, true));
-  g.setAttribute('normal', new THREE.BufferAttribute(A('normal', Int8Array), 3, true));
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(A('gelenk', Uint8Array), 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(A('gewicht', Uint8Array), 4, true));
-  g.setIndex(new THREE.BufferAttribute(A('index', Uint32Array), 1)); g.computeBoundingSphere();
-  return DATEN[name] = { k, g, map };
+  // Geschmiedete Figuren: Rüstung ohne Bilder, dazu ein grobes Netz für Schatten und Ferne; Solaris trägt seinen Kopf mit Bildern
+  if (name !== 'laeufer') { const [N, f, kopf, bilder] = await Promise.all([ladeNetz(name), ladeNetz(name + '_fern'), name === 'solaris' && ladeNetz('solaris_kopf'), name === 'solaris' && karten(name)]); return DATEN[name] = { ...N, fern: f.g, kopf: kopf && kopf.g, map: bilder?.[0], nor: bilder?.[1], orm: bilder?.[2] }; }
+  const [{ k, g }, [map, nor, orm]] = await Promise.all([ladeNetz(name), karten(name)]);
+  return DATEN[name] = { k, g, map, nor, orm };
 }
 
 /** Eigene Animationen aus Blender: je Bild 18 Drehungen und der Hüftversatz */
@@ -49,6 +48,16 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.V
 // Richtung des Knochens im Mannequin: zum nächsten Gelenk
 const ZIEL = { upper_armL: 'forearmL', forearmL: 'handL', upper_armR: 'forearmR', forearmR: 'handR', thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR' };
 
+/** Clip einmalig verdichten: weiche Kurven (Catmull-Rom) statt gerader Stücke zwischen den 24 Bildern je Sekunde */
+const fein = {}; function clip(n) {
+  if (fein[n]) return fein[n]; const c = GLTF.animations.find(a => a.name === n), rund = /Loop|Idle/.test(n), M = 3;
+  c.tracks = c.tracks.map(T => { const k = T.times.length, w = T.getValueSize(); if (k < 5 || !(w === 4 || w === 3)) return T; const v = T.values, N = (k - 1) * M + 1, z = new Float32Array(N), o = new Float32Array(N * w), i4 = i => i < 0 ? (rund ? k - 1 + i : 0) : i >= k ? (rund ? i - k + 1 : k - 1) : i;
+    if (w === 4) for (let i = 1; i < k; i++) { let d = 0; for (let j = 0; j < 4; j++) d += v[i * 4 + j] * v[i * 4 - 4 + j]; if (d < 0) for (let j = 0; j < 4; j++) v[i * 4 + j] *= -1; }
+    for (let q = 0; q < N; q++) { const i = Math.min(k - 2, q / M | 0), u = q / M - i, a = i4(i - 1), b = i, e = i + 1, f = i4(i + 2); z[q] = T.times[b] + (T.times[e] - T.times[b]) * u; let sa = 1, sf = 1, l = 0; if (w === 4) { let x = 0, y = 0; for (let j = 0; j < 4; j++) { x += v[a * 4 + j] * v[b * 4 + j]; y += v[f * 4 + j] * v[e * 4 + j]; } if (x < 0) sa = -1; if (y < 0) sf = -1; }
+      for (let j = 0; j < w; j++) { const A = v[a * w + j] * sa, B = v[b * w + j], C = v[e * w + j], D = v[f * w + j] * sf, x = .5 * (2 * B + (C - A) * u + (2 * A - 5 * B + 4 * C - D) * u * u + (3 * B - A - 3 * C + D) * u * u * u); o[q * w + j] = x; l += x * x; } if (w === 4) { l = Math.sqrt(l); for (let j = 0; j < 4; j++) o[q * 4 + j] /= l; } }
+    return new T.constructor(T.name, z, o); }); return fein[n] = c;
+}
+const NURSCHATTEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 /** Figur bauen. o.stoff überschreibt Material-Werte. Rückgabe: { root, rig, B, G, spiel(name), update(dt), folge() } */
 export function baueFigur(name, o = {}) {
   const D = DATEN[name], K = D.k, root = new THREE.Group(), rig = SkeletonUtils.clone(GLTF.scene);
@@ -70,30 +79,52 @@ export function baueFigur(name, o = {}) {
     else if (n.startsWith('hand')) ausr[n].copy(ausr['forearm' + n.slice(-1)]);
   }
   const halter = new THREE.Group(); halter.add(G.hips); root.add(halter);
-  const stoff = new THREE.MeshStandardMaterial(Object.assign({ map: D.map, roughness: .62, metalness: .25, envMapIntensity: 1.25, emissive: 0xffffff, emissiveMap: D.map, emissiveIntensity: .07 }, o.stoff));
-  // Große Mechs: Kratzer, Rostporen und Staub im Meterbereich, sonst wirkt die Textur aus der Nähe weich
-  if (o.detail) stoff.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vRuhe; varying vec3 vRn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRuhe = position; vRn = normal;');
-    sh.fragmentShader = `varying vec3 vRuhe; varying vec3 vRn; float dKorn = .5, dRost = 0.;
-      float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-      float r3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      ` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float grob = r3(vRuhe*1.7), fein = r3(vRuhe*9.), poren = r3(vRuhe*31.), kr = r3(vRuhe*vec3(46.,3.,46.)); dKorn = fein*.45+poren*.3+kr*.25; dRost = smoothstep(.56,.8,grob*.55+fein*.3+poren*.25);
-        diffuseColor.rgb *= .62+dKorn*.8; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.075,.04)*(.5+poren), dRost*.55); diffuseColor.rgb += vec3(.05,.047,.043)*smoothstep(.72,.8,kr); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor+(dKorn-.5)*.7+dRost*.3,.2,1.);');
-  };
+  const blitz = { value: 0 }, ton = { value: new THREE.Color(1, 1, 1) }, wehen = { value: new THREE.Vector4() }, silber = { value: 0 }, ruest = D.fern ? ruestStoff(name, blitz, ton, wehen, silber, K.hoehe > 5 ? K.hoehe / 2 : 1) : null;
+  const stoff = D.fern && !D.kopf ? ruest : new THREE.MeshStandardMaterial(Object.assign({ map: D.map, normalMap: D.nor, roughnessMap: D.orm, metalnessMap: D.orm, envMapIntensity: 1.1, normalScale: new THREE.Vector2(1, 1).multiplyScalar(.5) }, o.stoff, { roughness: 1.5, metalness: .4 }));
   // Trefferblitz: für zwei, drei Bilder harte Silhouette, Lichtseite gleißend weiß, Schattenseite schwarz
-  const blitz = { value: 0 }, vorher = o.detail ? stoff.onBeforeCompile : null; stoff.onBeforeCompile = sh => { vorher?.(sh); sh.uniforms.uBlitz = blitz; sh.fragmentShader = 'uniform float uBlitz;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `if(uBlitz>.004){float lk=dot(normal,normalize(vec3(-.45,.5,.62)));float hl=smoothstep(.6,.68,lk+(dot(diffuseColor.rgb,vec3(.33))-.12)*1.1);outgoingLight=mix(outgoingLight,mix(vec3(.004),vec3(1.25,1.2,1.12),hl),uBlitz);}
-#include <opaque_fragment>`); }; stoff.customProgramCacheKey = () => 'figur-' + name + (o.detail ? 'D' : '');
-  const netz = new THREE.SkinnedMesh(D.g, stoff); netz.castShadow = netz.receiveShadow = true; netz.frustumCulled = false; root.add(netz); root.updateMatrixWorld(true);
-  netz.bind(new THREE.Skeleton(kn.map(n => G[n])), netz.matrixWorld);
+  if (stoff !== ruest) { stoff.onBeforeCompile = sh => { sh.uniforms.uBlitz = blitz; sh.fragmentShader = 'uniform float uBlitz;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{float al=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),1e-4),an=.36*pow(al,.72)/(.24+pow(al,.72))*1.28;diffuseColor.rgb*=mix(1.12,an/al,.38);}`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(1.4));{float kl=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);reflectedLight.indirectDiffuse+=vec3(.42,.50,.62)*kl*(.07+diffuseColor.rgb*.55);}').replace('#include <opaque_fragment>', BLITZ); }; stoff.customProgramCacheKey = () => 'figur-' + name; }
+  root.updateMatrixWorld(true); const haut = new THREE.Skeleton(kn.map(n => G[n])), zieh = (g, m, wirft, faengt = true) => { const x = new THREE.SkinnedMesh(g, m); x.castShadow = wirft; x.receiveShadow = faengt; x.frustumCulled = false; root.add(x); root.updateMatrixWorld(true); x.bind(haut, x.matrixWorld); return x; };
+  const netz = zieh(D.g, ruest || stoff, !D.fern), kopf = D.kopf ? zieh(D.kopf, stoff, true) : null, fernNetz = D.fern ? zieh(D.fern, NURSCHATTEN, true) : null;
   const mass = pos.hips.y / rp.hips.y, gw = {}; for (const n in G) gw[n] = new THREE.Quaternion();
-  const F = { blitz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
+  const F = { blitz, ton, wehen, silber, ruest, kopf, fern: fernNetz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, nr: 0, weich: .2, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
+  /** Weit weg reicht das grobe Netz, nah wirft es nur den Schatten */
+  let weit = false; F.weit = w => { if (!fernNetz || w === weit) return; weit = w; netz.visible = !w; fernNetz.material = w ? ruest : NURSCHATTEN; };
   const clips = {};
+  const akt = n => clips[n] ||= mixer.clipAction(clip(n));
+  /** Clip starten. Er springt sofort in die neue Haltung, den weichen Übergang macht F.glatt über das ganze Skelett */
   F.spiel = (n, { fade = .18, einmal = false, tempo = 1, neu = false } = {}) => {
-    const a = clips[n] ||= mixer.clipAction(GLTF.animations.find(c => c.name === n)); a.timeScale = tempo;
-    if (F.akt === a && !neu) return a;
-    a.reset(); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = einmal; a.fadeIn(fade).play(); if (F.akt && F.akt !== a) F.akt.fadeOut(fade); F.akt = a; return a;
+    const a = akt(n); a.timeScale = tempo; if (F.akt === a && !neu) return a; for (const x in clips) if (clips[x] !== a) clips[x].stop();
+    a.reset(); a.setEffectiveWeight(1); a.setLoop(einmal ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = einmal; a.play(); F.akt = a; F.nr++; F.weich = Math.max(.17, fade * 1.5); return a;
+  };
+  /** Stehen, Gehen, Laufen stufenlos nach Tempo gemischt; die Schritte laufen im selben Takt */
+  const GANG = [['Idle_Loop', 0, 0], ['Walk_Loop', 1.7, 0], ['Jog_Fwd_Loop', 5.6, 0], ['Sprint_Loop', 8.6, 0]]; let takt = 0, ruhe = 0, vg = 0; const gw4 = [1, 0, 0, 0];
+  F.lauf = (v, dt, rueck = false) => {
+    if (F.akt !== 'lauf') { for (const x in clips) clips[x].stop(); F.akt = 'lauf'; F.nr++; F.weich = .3; for (const [n] of GANG) { const a = akt(n); a.reset(); a.setLoop(THREE.LoopRepeat); a.clampWhenFinished = false; a.timeScale = 0; a.play(); } }
+    vg += (v - vg) * (1 - Math.exp(-dt * (v > vg ? 8 : 10))); const vEcht = v; v = vg; gw4.fill(0); let i = 0; while (i < 2 && v > GANG[i + 1][1]) i++; let u = Math.min(1, Math.max(0, (v - GANG[i][1]) / (GANG[i + 1][1] - GANG[i][1]))); if (!i) u = Math.min(1, u * 1.6); else u = u * u * (3 - 2 * u); gw4[i] = 1 - u; gw4[i + 1] = u;
+    let f = 0, g = 0; GANG.forEach(([n, s], j) => { if (j) { f += gw4[j] * Math.max(.55, Math.min(1.5, vEcht / s)) / akt(n).getClip().duration; g += gw4[j]; } }); if (g > 0) takt = (takt + dt * f / g * (rueck ? -1 : 1) + 1) % 1; ruhe = (ruhe + dt / akt('Idle_Loop').getClip().duration) % 1;
+    GANG.forEach(([n, , o], j) => { const a = akt(n); a.setEffectiveWeight(gw4[j]); a.time = (j ? (takt + o) % 1 : ruhe) * a.getClip().duration; });
+  };
+  /** Trägheit: Wechselt die Bewegung (anderer Schlüssel), behält jedes Gelenk Lage und Schwung und läuft gedämpft in die neue Bewegung ein */
+  const TR = liste.map(n => ({ b: G[n], x: new THREE.Vector3(), v: new THREE.Vector3(), o: new THREE.Quaternion(), a: new THREE.Quaternion() })), HP = { x: new THREE.Vector3(), v: new THREE.Vector3(), o: new THREE.Vector3(), a: new THREE.Vector3() }; let sch = null, trT = 9, trW = 20, trD = 1 / 60;
+  const lot = (q, o) => { const s = q.w < 0 ? -1 : 1, l = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(l, q.w * s); return l < 1e-7 ? o.set(0, 0, 0) : o.set(q.x, q.y, q.z).multiplyScalar(s * a / l); };
+  F.glatt = (dt, schl, weich = F.weich) => {
+    schl += '|' + F.nr; if (sch === null) { sch = schl; trT = 9; for (const e of TR) { e.o.copy(e.b.quaternion); e.a.copy(e.o); } HP.o.copy(G.hips.position); HP.a.copy(HP.o); return; }
+    if (schl !== sch) { sch = schl; trT = 0; trW = 5.2 / weich; for (const e of TR) { lot(q1.copy(e.o).multiply(q2.copy(e.b.quaternion).invert()), e.x); lot(q1.copy(e.o).multiply(q2.copy(e.a).invert()), e.v).divideScalar(trD).clampLength(0, 11).multiplyScalar(.6); } HP.x.copy(HP.o).sub(G.hips.position); HP.v.copy(HP.o).sub(HP.a).divideScalar(trD).clampLength(0, 2).multiplyScalar(.6); }
+    trT += dt; const k = Math.exp(-trW * trT), an = k > .002;
+    for (const e of TR) { if (an) { v1.copy(e.v).addScaledVector(e.x, trW).multiplyScalar(trT).add(e.x).multiplyScalar(k); const l = v1.length(); if (l > 1e-5) e.b.quaternion.premultiply(q1.setFromAxisAngle(v1.divideScalar(l), l)); } if (dt > 1e-4) { e.a.copy(e.o); e.o.copy(e.b.quaternion); } }
+    if (an) G.hips.position.add(v1.copy(HP.v).addScaledVector(HP.x, trW).multiplyScalar(trT).add(HP.x).multiplyScalar(k)); if (dt > 1e-4) { HP.a.copy(HP.o); HP.o.copy(G.hips.position); trD = dt; }
+  };
+  F.frisch = () => { sch = null; };
+  /** Körpergewicht: neigt sich ins Beschleunigen, Bremsen und in Kurven; Drehung federt nach; Kopf schaut voraus; Tuch und Mähne wehen nach */
+  const L = { y: null, yv: 0, vx: 0, vz: 0, nx: 0, nz: 0, nvx: 0, nvz: 0, k: 0, w: new THREE.Vector3(), wv: new THREE.Vector3(), t: 0 };
+  F.schwer = (dt, blick, vx, vz, { neig = 1, extra = 0, w = 17 } = {}) => {
+    if (L.y === null || dt > .2) { L.y = blick; L.yv = 0; } let d = (blick - L.y) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n, ziel = L.y + d; for (let i = 0; i < n; i++) { L.yv += ((ziel - L.y) * w * w - L.yv * 2 * w * .95) * h; L.y += L.yv * h; }
+    root.rotation.y = L.y + extra; const c = Math.cos(-L.y), s = Math.sin(-L.y), lx = vx * c + vz * s, lz = -vx * s + vz * c, idt = 1 / Math.max(dt, .004), ax = Math.max(-40, Math.min(40, (lx - L.vx) * idt)), az = Math.max(-40, Math.min(40, (lz - L.vz) * idt)); L.vx = lx; L.vz = lz;
+    const zx = Math.max(-.3, Math.min(.3, az * .006 + lz * .004)) * neig, zz = Math.max(-.26, Math.min(.26, -L.yv * Math.min(6, Math.hypot(vx, vz)) * .0052 - ax * .004)) * neig;
+    for (let i = 0; i < n; i++) { L.nvx += ((zx - L.nx) * 90 - L.nvx * 15) * h; L.nx += L.nvx * h; L.nvz += ((zz - L.nz) * 90 - L.nvz * 15) * h; L.nz += L.nvz * h; } halter.rotation.x = L.nx * .45; halter.rotation.z = L.nz * .7;
+    L.k += (Math.max(-.5, Math.min(.5, d * .9 + L.yv * .035)) - L.k) * (1 - Math.exp(-dt * 12)); const drauf = (b, a, x) => { if (G[b]) G[b].quaternion.premultiply(q1.setFromAxisAngle(v1.set(0, 1, 0), a)).premultiply(q1.setFromAxisAngle(v1.set(1, 0, 0), x)); }; drauf('spine002', L.k * .22 * neig, L.nx * .35); drauf('spine003', L.k * .22 * neig, L.nx * .3); drauf('neck', L.k * .3 * neig, -L.nx * .35); drauf('head', L.k * .3 * neig, -L.nx * .3);
+    v1.set(-lx * .05 - L.yv * .03, Math.abs(lz) * .012, -lz * .052).clampLength(0, .42); for (let i = 0; i < n; i++) { kw.copy(v1).sub(L.w).multiplyScalar(110).addScaledVector(L.wv, -9.5); L.wv.addScaledVector(kw, h); L.w.addScaledVector(L.wv, h); } L.t += dt; wehen.value.set(L.w.x, L.w.y, L.w.z, L.t % 600);
   };
   // Der Mixer schreibt einen Knochen nur, wenn sich sein Wert ändert. Zusatzbewegungen (aufrichten, zielen) würden sich sonst Bild für Bild aufaddieren
   const rein = []; rig.traverse(b => { if (b.isBone) rein.push([b, b.quaternion.clone(), b.position.clone()]); });
@@ -109,11 +140,12 @@ export function baueFigur(name, o = {}) {
     RB.hips.getWorldPosition(v1); root.worldToLocal(v1); G.hips.position.copy(pos.hips).add(v1.sub(rp.hips).multiplyScalar(mass));
   };
   /** Blender-Animation n bei Fortschritt t (0..1) mit Gewicht w über die Grundhaltung legen (nach folge aufrufen) */
-  F.hatKampf = n => !!KAMPF[name]?.k.clips[n];
+  F.hatKampf = n => KAMPF[name]?.k.clips[n];
   F.kampf = (n, t, w = 1, beine = 1) => {
     const D = KAMPF[name], c = D?.k.clips[n]; if (!c || w <= 0) return false; const f = Math.min(1, Math.max(0, t)) * (c.n - 1), i = Math.min(c.n - 2, Math.floor(f)), u = f - i, a = (c.ab + i) * D.breite, b = a + D.breite, d = D.d;
-    D.k.knochen.forEach((kn, j) => { const o = j * 4, g = beine < 1 && /thigh|shin|foot|hips/.test(kn) ? w * beine : w; kq.set(d[a + o], d[a + o + 1], d[a + o + 2], d[a + o + 3]).normalize(); kr.set(d[b + o], d[b + o + 1], d[b + o + 2], d[b + o + 3]).normalize(); G[kn].quaternion.slerp(kq.slerp(kr, u), g); });
-    const o = D.k.knochen.length * 4; kv.set(d[a + o], d[a + o + 1], d[a + o + 2]).lerp(kw.set(d[b + o], d[b + o + 1], d[b + o + 2]), u).divideScalar(16000).add(pos.hips); G.hips.position.lerp(kv, w * beine); return true;
+    const A0 = Math.max(0, i - 1), A3 = Math.min(c.n - 1, i + 2), o0 = (c.ab + A0) * D.breite, o3 = (c.ab + A3) * D.breite, u2 = u * u, u3 = u2 * u, c0 = -.5 * u + u2 - .5 * u3, c1 = 1 - 2.5 * u2 + 1.5 * u3, c2 = .5 * u + 2 * u2 - 1.5 * u3, c3 = -.5 * u2 + .5 * u3, W = o => d[o0 + o] * c0 + d[a + o] * c1 + d[b + o] * c2 + d[o3 + o] * c3;   // Catmull-Rom über vier Bilder
+    D.k.knochen.forEach((kn, j) => { const o = j * 4, g = beine < 1 && /thigh|shin|foot|hips/.test(kn) ? w * beine : w; kq.set(W(o), W(o + 1), W(o + 2), W(o + 3)).normalize(); G[kn].quaternion.slerp(kq, g); });
+    const o = D.k.knochen.length * 4; kv.set(W(o), W(o + 1), W(o + 2)).divideScalar(8000).add(pos.hips); G.hips.position.lerp(kv, w * beine); return true;
   };
   /** Stehende Füße an der Welt festhalten, solange sie den Boden berühren und die Figur sich nicht weit entfernt */
   const fest = { L: null, R: null }; F.stand = (boden, an) => {
@@ -130,7 +162,7 @@ export function baueFigur(name, o = {}) {
 
 /** Stehende Figur ohne Skelett (Marktleute, Tiere): atmet leicht im Shader */
 export function stehend(name, plaetze) {
-  const D = DATEN[name], m = new THREE.MeshStandardMaterial({ map: D.map, roughness: .92, metalness: 0, envMapIntensity: 1 }), zeit = { value: 0 };
+  const D = DATEN[name], m = new THREE.MeshStandardMaterial({ map: D.map, normalMap: D.nor, roughness: .92, metalness: 0, envMapIntensity: 1 }), zeit = { value: 0 };
   m.onBeforeCompile = sh => { sh.uniforms.zeit = zeit; sh.vertexShader = 'uniform float zeit;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     {float ph=instanceMatrix[3].x*2.1+instanceMatrix[3].z,h=clamp(position.y/${D.k.hoehe.toFixed(2)},0.,1.);transformed.x+=sin(zeit*.7+ph)*.022*h*h;transformed.z+=sin(zeit*.53+ph*1.7)*.03*h*h;transformed.y+=sin(zeit*1.6+ph)*.006*h;}`); };
   const n = new THREE.InstancedMesh(D.g, m, plaetze.length), o = new THREE.Object3D(); plaetze.forEach(([x, y, z, r, s = 1], i) => { o.position.set(x, y, z); o.rotation.set(0, r, 0); o.scale.setScalar(s); o.updateMatrix(); n.setMatrixAt(i, o.matrix); n.setColorAt(i, new THREE.Color().setHSL(.07, .12, .62 + (i * 37 % 30) / 100)); });

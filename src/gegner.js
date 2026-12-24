@@ -1,4 +1,5 @@
 // Nulllegion (Kampfautomaten), Gallows Jack und Iron Verdict nach Serienbibel V27.
+import { alsFigur } from './gemalt.js';
 import * as THREE from 'three';
 import { punktlicht } from './licht.js';
 import { baueFigur } from './figur.js';
@@ -13,14 +14,14 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   const L = [], schuesse = [], G = { liste: L, boss: null, zwboss: null };
   const sg = new THREE.CapsuleGeometry(.035, .5, 3, 6).rotateX(Math.PI / 2), sm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(3) });
   // ---------- Nulllegion ----------
-  const fs = new THREE.Shape([[-.05, 0], [.055, 0], [.035, .2], [-.03, .46]].map(a => new THREE.Vector2(...a))), finne = new THREE.ExtrudeGeometry(fs, { depth: .018, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 1 }).rotateY(Math.PI / 2), finneM = new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: .6, metalness: .2 });
+  const fs = new THREE.Shape([[-.05, 0], [.055, 0], [.035, .2], [-.03, .46]].map(a => new THREE.Vector2(...a))), finne = new THREE.ExtrudeGeometry(fs, { depth: .018, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 1 }).rotateY(Math.PI / 2), finneM = alsFigur(new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: .6, metalness: .2 }));
   const vorrat = [];
   function legionHolen() { const f = vorrat.pop(); if (f) { f.root.visible = true; return f; } const F = baueFigur('legion', { stoff: { roughness: .6, metalness: .2 } }); const s = new THREE.Mesh(new THREE.BoxGeometry(.012, .15, .02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2418).multiplyScalar(3) })); s.position.set(.03, .1, .115); F.G.head.add(s); for (const e of [1, -1]) { const f = new THREE.Mesh(finne, finneM); f.position.set(e * .2, .1, -.07); f.rotation.set(-.12, 0, -e * .3); f.castShadow = true; F.G.spine003.add(f); } F.sensor = s; scene.add(F.root); return F; }
   /** Kampfautomat setzen. o: { typ, unik, schwer, schuetze } */
   G.legion = (x, zz, { schwer = false, schuetze = false, unik = null, typ = null } = {}) => {
     const U = unik && UNIKATE[unik]; typ = U?.typ || typ || (schwer ? 'schwer' : schuetze ? 'schuetze' : 'normal'); const T = TYPEN[typ], F = legionHolen(), gr = T.gr * (U ? 1.18 : 1), hp = T.hp * (U ? 3.4 : 1) * (G.haerte || 1); kleide(F, typ, U);
     const g = { art: 'legion', typ, name: U?.name || T.name, unik: U ? unik : null, eig: U?.eig || [], zw: !!T.zw, F, pos: F.root.position, v: V(), blick: 0, r: .45 * gr, hp, hpMax: hp, haltung: 0, z: 'an', t: 0, warte: R(.6, 2), tot: false, seite: Math.random() < .5 ? 1 : -1, schuetze: typ === 'schuetze', schwer: typ === 'schwer', fest: !!T.zw || !!U, zaeh: (T.zaeh || 1) * (U ? 1.8 : 1), sp: T.sp || 4.2, schild: (T.schild || 0) * (U ? 2 : 1), wut: 0, sogT: 4, gr, id: Math.random(), hoehe: 2 * gr };
-    F.root.scale.setScalar(gr); g.pos.set(x, hoehe(x, zz) + 5.5, zz); F.sensor.visible = true; F.sensor.scale.set(1, 1, 1); F.spiel('Jump_Loop', { fade: 0 }); L.push(g); if (g.zw) G.zwboss = g; return g;
+    F.root.scale.setScalar(gr); g.pos.set(x, hoehe(x, zz) + 5.5, zz); F.frisch(); F.sensor.visible = true; F.sensor.scale.set(1, 1, 1); F.spiel('Jump_Loop', { fade: 0 }); L.push(g); if (g.zw) G.zwboss = g; return g;
   };
   function angriffLegion(g, d) {
     const n = waehle(g, d), A = SCHLAEGE[n]; g.nahkampf = !g.nahkampf;
@@ -51,7 +52,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     if (g.eig.includes('sog') && !g.tot && g.z === 'steh' && (g.sogT -= dt) <= 0 && d < 16) { g.sogT = 8; ton('zap'); FX.welle(g.pos, 13, .6); if (d > 3) held.v.addScaledVector(z, -15); g.warte = .25; }
     if (g.z === 'an') { g.v.y -= 20 * dt; g.pos.y += g.v.y * dt; if (g.pos.y <= b) { g.pos.y = b; g.v.set(0, 0, 0); FX.staub(g.pos, 8, 1.2); FX.welle(g.pos, 2.4, .4); ton('step'); F.spiel('Jump_Land', { einmal: true, fade: .05 }); g.z = 'steh'; g.t = 0; } }
     else {
-      g.v.y -= (g.luft ? 14 : 24) * dt; if (g.z === 'steh' || g.z === 'schlag') g.haltung = Math.max(0, g.haltung - dt * (g.zw ? 1.5 : 5)); let vx = 0, vz = 0;
+      g.v.y -= (g.luft ? 14 : 24) * dt; if (g.z === 'steh' || g.z === 'schlag') g.haltung = Math.max(0, g.haltung - dt * (g.zw ? 1.5 : 5)); g.t0 = (g.t0 || 0) + dt; let vx = 0, vz = 0;
       if (g.z === 'puppe') F.spiel('Idle_Loop');
       else if (g.z === 'tot') { if (g.knall > 0 && (g.knall -= dt) <= 0) explodiere(g); if (g.t > 3.2) { g.weg = true; F.root.visible = false; vorrat.push(F); } }
       else if (g.z === 'opfer') { g.v.set(0, 0, 0); if (g.t > 2.6) { g.z = 'steh'; g.t = 0; g.haltung = 0; } }
@@ -86,14 +87,18 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
         if (!k) { vx += z.z * g.seite * 1.3; vz -= z.x * g.seite * 1.3; if (Math.random() < dt * .3) g.seite *= -1; }
         for (const o of L) if (o !== g && !o.tot && o.art === 'legion') { const ex = g.pos.x - o.pos.x, ez = g.pos.z - o.pos.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > .01) { vx += ex / e * (1.5 - e) * 4; vz += ez / e * (1.5 - e) * 4; } }
         if (g.warte <= 0 && (g.schuetze ? d < 18 : g.zw || g.typ === 'spreng' || (g.typ === 'trommel' && L.some(o => o !== g && !o.tot)) ? d < reichweite[g.typ] : token(g) && (d < (reichweite[g.typ] === 24 ? 2.6 : reichweite[g.typ]) || (g.typ === 'normal' && d > 3.4 && d < 6 && Math.random() < dt * .8)))) angriffLegion(g, d);
-        if (g.z !== 'schlag') { const l = Math.hypot(vx, vz); F.spiel(l > 2.6 ? 'Jog_Fwd_Loop' : l > .4 ? 'Walk_Loop' : g.schuetze ? 'Pistol_Idle_Loop' : 'Idle_Loop', { tempo: l > 2.6 ? 1 : .9 }); }
+        if (g.z !== 'schlag') { const l = Math.hypot(g.v.x, g.v.z) / g.gr; if (l < .3 && g.schuetze) F.spiel('Pistol_Idle_Loop'); else F.lauf(l, dt, g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick) < -.3); }
       }
-      const k = 1 - Math.exp(-dt * (g.z === 'treffer' || g.z === 'tot' ? 4 : 10)); g.v.x += (vx - g.v.x) * k; g.v.z += (vz - g.v.z) * k; const x0 = g.pos.x, z0 = g.pos.z; g.pos.addScaledVector(g.v, dt); welt.stoss(g.pos, .4); welt.wand?.(g.pos, x0, z0); const b2 = hoehe(g.pos.x, g.pos.z); if (g.pos.y < b2) { if (g.luft) { g.luft = false; FX.staub(g.pos, 6, .9); g.lang = .5; g.t = 0; } g.pos.y = b2; g.v.y = 0; }
+      const k = 1 - Math.exp(-dt * (g.z === 'treffer' || g.z === 'tot' ? 4 : 10)); g.v.x += (vx - g.v.x) * k; g.v.z += (vz - g.v.z) * k; const x0 = g.pos.x, z0 = g.pos.z; g.pos.addScaledVector(g.v, dt); welt.stoss(g.pos, .4); welt.wand?.(g.pos, x0, z0); const b2 = hoehe(g.pos.x, g.pos.z); if (g.pos.y < b2) { if (g.luft) { g.luft = false; FX.staub(g.pos, 9, .7, undefined, .5, .5); FX.stoss(.12); g.lang = .85; g.t = 0; } g.pos.y = b2; g.v.y = 0; }
     }
-    F.root.rotation.y = g.blick; const w = p.copy(g.pos).distanceTo(spieler); if (w < 45 || Math.random() < .3) { F.update(dt); const A = g.z === 'schlag' && g.A?.moves ? g.A : null;
-      if (A) { let i = g.getan ? A.zeiten.length - 1 : g.nr; if (i > 0 && !g.getan && g.t < A.zeiten[i - 1] + .22) i--; const T = A.zeiten[i], n = A.moves[i], M = MOVES[n], vorl = Math.min(.75, T - (A.zeiten[i - 1] || 0)), u = g.t < T ? M.hit * (1 - (T - g.t) / vorl) : M.hit + (g.t - T) / .7 * (1 - M.hit); if (A.dreht && u > 0) F.root.rotation.y = g.blick + Math.min(1, u) * 6.283; if (u > 0 && u < 1) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, n, u, moveWeight(u), null); } }
-      else if (g.schild > 0 && (g.z === 'steh' || g.z === 'schlag')) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, 'deckung', .5, 1, null); }
-      F.folge();
+    const w = p.copy(g.pos).distanceTo(spieler), gdt = dt; let gdreh = 0; g.pause = (g.pause || 0) + dt; F.weit(w > 17); if (w < 32 || g.pause > (w < 60 ? .03 : .06)) { dt = g.pause; g.pause = 0; F.root.updateMatrixWorld(true); F.update(dt); g.hs = ''; const A = g.z === 'schlag' && g.A?.moves ? g.A : null;
+      if (A) { let i = g.getan ? A.zeiten.length - 1 : g.nr; if (i > 0 && !g.getan && g.t < A.zeiten[i - 1] + .22) i--; const T = A.zeiten[i], n = A.moves[i], M = MOVES[n], vorl = Math.min(.75, T - (A.zeiten[i - 1] || 0)), u = g.t < T ? M.hit * (1 - (T - g.t) / vorl) : M.hit + (g.t - T) / .7 * (1 - M.hit); if (A.dreht && u > 0) gdreh = Math.min(1, u) * 6.283; if (u > 0 && u < 1) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, n, u, 1, null); g.hs = n + i; } }
+      else if (g.schild > 0 && (g.z === 'steh' || g.z === 'schlag')) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, 'deckung', .5, 1, null); g.hs = 'd'; }
+      F.folge(); F.glatt(dt, g.id + g.hs, g.hs ? .2 : undefined); F.schwer(dt, g.blick, g.v.x, g.v.z, { neig: g.z === 'steh' || g.z === 'schlag' ? 1 : 0, extra: gdreh, w: 14 });
+      // Hochgeschleudert: der Körper kippt rücklings, Arme und Beine hängen nach, danach schlägt er auf und rappelt sich hoch
+      const kz = g.luft && !g.tot ? 1 : g.z === 'treffer' && g.kipp > .3 && g.t < g.lang * .55 ? 1 : 0; g.kipp = (g.kipp || 0) + (kz - (g.kipp || 0)) * (1 - Math.exp(-dt * (g.luft ? 9 : kz ? 14 : 7)));
+      if (g.kipp > .01) { const k = g.kipp, sw = Math.sin(g.id * 2.1 + g.t0 * 7) * (g.luft ? 1 : .2), nahB = 1 - Math.min(1, Math.max(0, g.pos.y - hoehe(g.pos.x, g.pos.z)) / 1.2), bieg = (b, x, z = 0) => { const B = F.G[b]; if (B) B.quaternion.premultiply(rq.setFromAxisAngle(ra.set(1, 0, 0), x * k)).premultiply(rq.setFromAxisAngle(ra.set(0, 0, 1), z * k)); }; const hang = 1 - nahB * .8;
+        bieg('hips', -1.42, .22 * sw * hang); F.G.hips.position.y -= .72 * k * nahB * (F.G.hips.position.y / 1); bieg('spine002', -.22 * hang); bieg('neck', -.35 * hang); bieg('thighL', (.55 + .3 * sw) * hang - .2, .12); bieg('thighR', (.2 - .3 * sw) * hang - .1, -.16); bieg('shinL', .7 * hang + .25); bieg('shinR', 1 * hang + .35); bieg('upper_armL', (.8 - .3 * sw) * hang, .55); bieg('upper_armR', (.6 + .35 * sw) * hang, -.65); }
       if (g.ruck > .01) {   // Oberkörper wird in Schlagrichtung weggerissen und federt zurück
         const c = Math.cos(-g.blick), si = Math.sin(-g.blick), lx = g.rz.x * c + g.rz.z * si, lz = -g.rz.x * si + g.rz.z * c, a = g.ruck * .62; ra.set(lz, 0, -lx); for (const [b, m] of [['spine001', .3], ['spine002', .35], ['spine003', .35], ['head', -.55]]) F.G[b]?.quaternion.premultiply(rq.setFromAxisAngle(ra, a * m)); g.ruck *= Math.exp(-dt * 7.5); } else g.ruck = 0; }
   }
@@ -103,13 +108,13 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     verdict: [{ n: 'mhammer', r: 9, s: 33, warn: 1.35, vor: 10, ziel: true, ring: true }, { n: 'mfeger', nah: true, r: 13, w: 1.9, s: 30, warn: 1.1, vor: 2 }, { n: 'mwurf', fern: true, r: 3.6, s: 24, warn: .9, haken: true, drei: true }],
   };
   // Kette aus Gliedern (Fangseil / Anker)
-  const kg = new THREE.TorusGeometry(.42, .12, 6, 12).scale(1, .62, 1), km = new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: .85, roughness: .45 }), kette = new THREE.InstancedMesh(kg, km, 110); kette.frustumCulled = false; kette.castShadow = true; kette.visible = false; scene.add(kette); const O = new THREE.Object3D();
+  const kg = new THREE.TorusGeometry(.42, .12, 6, 12).scale(1, .62, 1), km = alsFigur(new THREE.MeshStandardMaterial({ color: 0x5a4632, metalness: .85, roughness: .45 })), kette = new THREE.InstancedMesh(kg, km, 110); kette.frustumCulled = false; kette.castShadow = true; kette.visible = false; scene.add(kette); const O = new THREE.Object3D();
   function zeichneKette(a, b, anteil, dick = 1) { const n = 110, l = a.distanceTo(b); kette.visible = true; for (let i = 0; i < n; i++) { const u = i / (l / (.62 * dick)); if (u > 1) { O.scale.setScalar(0); O.updateMatrix(); kette.setMatrixAt(i, O.matrix); continue; } O.position.lerpVectors(a, b, u); O.position.y -= Math.sin(u * Math.PI) * l * .06 * (1 - anteil); O.scale.setScalar(dick); O.lookAt(b); O.rotateZ(i % 2 ? Math.PI / 2 : 0); O.rotateY(Math.PI / 2); O.updateMatrix(); kette.setMatrixAt(i, O.matrix); } kette.instanceMatrix.needsUpdate = true; }
   G.mech = (art, x, zz, hp, panzer) => {
     hp *= G.haerte || 1; panzer *= G.haerte || 1;
-    const F = baueFigur(art, { detail: true, stoff: { roughness: .68, metalness: .3 } }); scene.add(F.root);
+    const F = baueFigur(art); scene.add(F.root);
     const g = { art: 'mech', typ: art, name: art === 'jack' ? 'GALLOWS JACK' : 'IRON VERDICT', F, pos: F.root.position, v: V(), blick: 0, r: art === 'jack' ? 4.2 : 6, hp, hpMax: hp, panzer, panzerMax: panzer, z: 'warte', t: 0, warte: 1.5, tot: false, hoehe: F.hoehe, schrittT: 0, nr: 0, brueche: 0 }; g.pos.set(x, hoehe(x, zz), zz);
-    const au = punktlicht(0xff2a18, 16, 11, 1.8); au.position.set(0, art === 'jack' ? .02 * F.hoehe : -.1 * F.hoehe, .12 * F.hoehe); F.G[art === 'jack' ? 'head' : 'spine003'].add(au); g.auge = au; G.boss = g; L.push(g); return g;
+    const au = punktlicht(0xff2a18, 16, 11, 1.8); au.position.set(0, art === 'jack' ? .02 * F.hoehe : .08 * F.hoehe, (art === 'jack' ? .12 : .29) * F.hoehe); F.G[art === 'jack' ? 'head' : 'spine003'].add(au); g.auge = au; G.boss = g; L.push(g); return g;
   };
   function mech(g, dt, spieler) {
     const F = g.F, H = F.hoehe; if (held.riese?.g !== g) g.t += dt; else g.t = Math.min(g.t, 4.5); z.copy(spieler).sub(g.pos); z.y = 0; const d = z.length(), a = Math.atan2(z.x, z.z); let tempo = 0, wend = g.typ === 'jack' ? 1 : .5, haltung = null;
@@ -125,20 +130,22 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     } else if (g.z === 'taumel') { haltung = null; if (g.t > g.lang) { g.z = 'warte'; g.t = 0; g.warte = .8; if (!g.panzer) { g.panzer = g.panzerMax * .7; g.panzerMax = g.panzer; } } }
     // Bodenwelle, über die man springen muss
     if (g.ringe) for (const o of g.ringe) { const r0 = o.t * 13; o.t += dt; if (!o.m) { o.m = 1; FX.welle(o.o, 26, 2, 0xb09a80); } q.copy(spieler).sub(o.o); const h = spieler.y - hoehe(spieler.x, spieler.z); q.y = 0; const e = q.length(); if (e > r0 && e < o.t * 13 && h < .5) held.nimm(16, o.o); if (o.t > 2) g.ringe = null; }
+    // Verdict dampft aus den vier Schloten, bei jedem Angriff kräftiger
+    if (g.typ === 'verdict' && g.z !== 'tot' && (g.rauch = (g.rauch || 0) - dt * (g.z === 'schlag' ? 3 : 1)) < 0) { g.rauch = .34; g.schlot = ((g.schlot || 0) + 1) % 4; const s = g.schlot & 1 ? 1 : -1, h = g.schlot & 2; p.set(s * (h ? 4.9 : 4.1), h ? 6.9 : 7.9, h ? -2.4 : -1.2); F.G.spine003.localToWorld(p); FX.staub(p, 1, 2.8, 0x1d1a19, .7); }
     if (tempo) { q.set(Math.sin(g.blick), 0, Math.cos(g.blick)); g.pos.addScaledVector(q, tempo * dt); g.schrittT += dt; const takt = g.typ === 'jack' ? .92 : 1.25; if (g.schrittT > takt) { g.schrittT = 0; ton('slam'); F.G[(g.fuss = !g.fuss) ? 'footL' : 'footR'].getWorldPosition(p); p.y = hoehe(p.x, p.z); FX.staub(p, 7, 2.2); FX.stoss(Math.max(0, .55 - d * .012)); } }
-    g.pos.y = hoehe(g.pos.x, g.pos.z); F.root.rotation.y = g.blick; g.auge.intensity = 14 + Math.sin(g.t * 9) * 3 + (g.z === 'schlag' && !g.getan ? 45 : 0);
+    g.pos.y = hoehe(g.pos.x, g.pos.z); g.auge.intensity = 14 + Math.sin(g.t * 9) * 3 + (g.z === 'schlag' && !g.getan ? 45 : 0);
     if (g.z === 'tot') F.spiel('Death01', { einmal: true, fade: .5, tempo: .32 }); else if (g.z === 'taumel') F.spiel('Crouch_Idle_Loop', { fade: .35, tempo: .5 }); else if (tempo) F.spiel('Walk_Loop', { fade: .5, tempo: g.typ === 'jack' ? .58 : .42 }); else F.spiel('Idle_Loop', { fade: .5, tempo: .5 });
-    F.update(dt); if (haltung) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, haltung[0], haltung[1], moveWeight(haltung[1]), null); } F.folge();
+    F.update(dt); if (haltung) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, haltung[0], haltung[1], 1, null); } F.folge(); F.glatt(dt, haltung ? haltung[0] + g.nr : '', haltung ? .7 : 1); F.schwer(dt, g.blick, 0, 0, { neig: 0, w: 6 });
   }
   /** Treffer des Helden auf alle Gegner in Reichweite */
   /** Ein Schwerttreffer, Schicht für Schicht: Blitz, Ruck im Körper, Schnittlinie, Glut, Staubdruck, Bildwucht */
   function wucht(g, o, z, krit, n) {
     const k = (o.schwer ? 1 : .42) + (krit ? .25 : 0) + (g.hp <= 0 ? .3 : 0); g.blitzT = Math.max(g.blitzT || 0, .05 + .06 * k); g.blitzK = (g.art === 'mech' ? .3 : o.schwer || krit || g.hp <= 0 ? 1 : .7) * (FX.ruhig ? .25 : 1); g.F.blitz.value = g.blitzK; g.ruck = Math.min(1.3, k) * (g.art === 'mech' ? .25 : g.zw ? .5 : 1); (g.rz ||= V()).copy(z);
     if (!o.schnitt || n > 3) return; sq.copy(p); if (g.art !== 'mech') sq.addScaledVector(z, g.r * .6); FX.schnitt(sq, o.schnitt, k * (g.art === 'mech' ? 1.4 : 1), o.farbe); if (n > 1) return;
-    FX.wucht(sq, .3 + .6 * k, z); FX.stoss(.24 + .5 * k); if (k > .6) { FX.asche(sq, 10 + 14 * k); q.copy(g.pos).addScaledVector(z, .5); FX.staub(q, 7, 1.5, 0x9a8168, .5); } navigator.vibrate?.(o.schwer ? 28 : 11);
+    if (g.hp <= 0 ? o.schwer || krit || !L.some(a => a !== g && !a.tot) : o.schwer && krit) FX.roentgen(sq, g.F); FX.wucht(sq, .3 + .6 * k, z); FX.stoss(.24 + .5 * k); if (k > .6) { FX.asche(sq, 10 + 14 * k); q.copy(g.pos).addScaledVector(z, .5); FX.staub(q, 7, 1.5, 0x9a8168, .5); } navigator.vibrate?.(o.schwer ? 28 : 11);
   }
   /** Läuft in Echtzeit, auch im Trefferstopp: Blitz klingt ab, getroffene Körper zittern */
-  G.echt = (dt, steht) => { for (const g of L) { if (g.blitzT > 0) { g.blitzT -= dt; g.F.blitz.value = g.blitzK * Math.min(1, Math.max(0, g.blitzT / .03)); } else if (g.F.blitz.value) g.F.blitz.value = 0; const h = g.F.G.hips.parent; if (g.ruck > .01) { const a = steht ? g.ruck * .055 : 0; if (g.art === 'mech' && !steht) g.ruck *= Math.exp(-dt * 7.5); h.position.set(Math.sin(performance.now() * .11) * a, 0, Math.cos(performance.now() * .13) * a); } else if (h.position.x) h.position.set(0, 0, 0); } };
+  G.echt = (dt, steht) => { for (const g of L) { if (g.blitzT > 0) { g.blitzT -= dt; g.F.blitz.value = g.blitzK * Math.min(1, Math.max(0, g.blitzT / .03)); } else if (g.F.blitz.value) g.F.blitz.value = 0; if (FX.durch === g.F) g.F.blitz.value = 2; const h = g.F.G.hips.parent; if (g.ruck > .01) { const a = steht ? g.ruck * .055 : 0; if (g.art === 'mech' && !steht) g.ruck *= Math.exp(-dt * 7.5); h.position.set(Math.sin(performance.now() * .11) * a, 0, Math.cos(performance.now() * .13) * a); } else if (h.position.x) h.position.set(0, 0, 0); } };
   G.treffer = o => {
     let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer' || g.z === 'puppe' || (o.nur && o.nur !== g) || (o.einmal && g.einmal === o.einmal)) continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = o.nur ? 0 : e - g.r; if (d > o.r || (g.art === 'legion' && Math.abs(dy) > (g.luft ? 5 : 3.2))) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++; if (o.einmal) g.einmal = o.einmal; if (o.fern) z.copy(g.pos).sub(held.pos).setY(0).normalize();
       const krit = o.krit || Math.random() < .1 + (held.wert?.('krit') || 0); let s = o.schaden * (krit ? 1.6 : 1) * (held.hat('jaeger') && (g.luft || g.z === 'gebrochen' || diff(g.blick, Math.atan2(g.pos.x - held.pos.x, g.pos.z - held.pos.z)) < 1.1) ? 1.5 : 1) * R(.92, 1.08); p.copy(g.pos).addScaledVector(z, -g.r * .85); p.y = Math.max(o.pos.y + 1.15, g.pos.y + .9);
