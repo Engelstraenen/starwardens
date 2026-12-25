@@ -33,7 +33,7 @@ const lies = seq => seq.split(' ').map(x => { const [, n, d, z] = x.match(/^(\w+
 export const LADEN = [.38, .88, 1.45];   // Sekunden bis Ladestufe 1, 2, 3
 const LADUNG = [null, { n: 'lade1', s: 78, r: 4, w: 1.1, weit: 9, bruch: 40, name: 'Stahlschraube' }, { n: 'lade2', s: 168, r: 4.8, w: 3.2, bruch: 65, schwer: true, heb: 11.5, name: 'Klingensäule' }, { n: 'lade3', s: 310, r: 7.2, w: 3.2, bruch: 100, panzer: 1.6, schwer: true, spalt: true, name: 'Sternensturz' }];
 export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
-  const F = baueFigur('solaris', { stoff: { roughness: .66, metalness: .2 } }); scene.add(F.root);
+  const F = baueFigur('solaris'); scene.add(F.root);
   F.halte('handR', schwert.gruppe); const fl = fluegel(F); const spur = FX.spur(18);
   const H = { nachlauf: [], F, pos: F.root.position, v: V(), blick: Math.PI, hp: 100, hpMax: 100, en: 0, stufe: 1, xp: 0, material: 0, klinge: 0, ahnen: 0, ahnenFrei: 0, ahnenZeit: 0, rest: 0, folge: '', hitze: 0, ueberhitzt: 0, schild: 0, boden: true, spruenge: 0, dash: 0, dashPause: 0, sicher: 0, move: null, lade: 0, kette: '', kettenNr: 0, comboZeit: 0, letzte: '', letzteZeit: 0, schwerWunsch: 0, punkte: 1, kann: new Set([...TECHNIK.filter(t => !t.preis).map(t => t.id), ...FREI]), wunsch: null, tot: false, starr: 0, slots: ['roar', null], gleitet: false, treffer: null, zaehler: 0, zaehlerZeit: 0, parade: 0, paradePause: 0, paradeMued: 0, dashMued: 0, konter: 0, konterZiel: null, luftKette: '', kunst: ['klingensturm', null], kunstKann: new Set(['klingensturm']), kunstPause: {}, haut: 0, spiegel: 0, zorn: 0, zeit: 0, haltPause: 0, waffen: [], waffeNr: 0, mun: 100, takt: 0, zeigt: 0, trefferNr: 0, reihe: [], krit: 0, opfer: null, riese: null, luft: 0 };
   H.schadenMal = () => STUFEN[H.ahnen].schaden * (1 + (H.stufe - 1) * .08) * (1 + H.klinge * .14) * (H.folge === 'schwer' || H.folge === 'schwach' ? .75 : 1) * (H.zorn > 0 ? 1.4 : 1) * (H.eifer > 0 ? 1.3 : 1) * (1 + H.wert('schaden')) * (H.hat('trotz') && H.hp < H.hpMax / 3 ? 1.6 : 1) * (H.hat('rausch') ? 1 + Math.min(40, H.zaehler) * .012 : 1);
@@ -100,18 +100,9 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
     else if (!H.move) { H.riese = null; H.v.copy(vor).multiplyScalar(11); H.v.y = 7; H.spruenge = 1; F.spiel('Jump_Loop', { fade: .1 }); }
   }
   // Aussehen je Stufe (Tafel Ahnenstufen): Mähne silberweiß, Rüstung hell / dunkel / fast schwarz, leuchtende Augen
-  const look = { silber: F.silber, ton: F.ton, h: { value: F.hoehe } }, sollTon = new THREE.Color(1, 1, 1); let sollSilber = 0;
-  const figurShader = F.stoff.onBeforeCompile; F.stoff.onBeforeCompile = sh => {
-    figurShader(sh);
-    Object.assign(sh.uniforms, { uSilber: look.silber, uTon: look.ton, uH: look.h });
-    sh.vertexShader = 'varying vec3 vRuhe;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRuhe = position;');
-    sh.fragmentShader = 'uniform float uSilber, uH; uniform vec3 uTon; varying vec3 vRuhe;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { float kopf = smoothstep(.8, .83, vRuhe.y / uH) * (1. - smoothstep(.09, .12, abs(vRuhe.x / uH - .035))), l = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-        float rand = max(smoothstep(.03, .055, abs(vRuhe.x / uH - .037)), max(smoothstep(.95, .975, vRuhe.y / uH), 1. - smoothstep(.02, .05, vRuhe.z / uH)));
-        diffuseColor.rgb = mix(diffuseColor.rgb * mix(uTon, vec3(1.), kopf), vec3(.93, .96, 1.) * (l * 1.5 + .1), kopf * uSilber * mix(.25, 1., rand)); }`);
-  };
-  const augenM = new THREE.MeshBasicMaterial({ color: 0xffffff }), augen = [-1, 1].map(e => { const a = new THREE.Mesh(new THREE.SphereGeometry(.011, 8, 6), augenM); a.scale.set(1.5, .6, .6); a.position.set(e * .036, .165, .148); a.visible = false; F.G.head.add(a); return a; });
-  H.setzeLook = s => { sollSilber = s ? 1 : 0; sollTon.setRGB(...[[1, 1, 1], [1.5, 1.38, 1.15], [.72, .8, .95], [.34, .33, .4]][s]); F.stoff.envMapIntensity = [1.1, 1.5, 1, .5][s]; F.stoff.roughness = [1.5, 1.25, 1.35, 1.6][s]; F.ruest.envMapIntensity = [1.6, 2, 1.4, .9][s]; augen.forEach(a => { a.visible = s > 0; }); if (s) augenM.color.set(STUFEN[s].farbe).multiplyScalar(3); };
+  const look = { silber: F.silber, ton: F.ton }, sollTon = new THREE.Color(1, 1, 1); let sollSilber = 0;
+  const augenM = new THREE.MeshBasicMaterial({ color: 0xffffff }), augen = [-1, 1].map(e => { const a = new THREE.Mesh(new THREE.SphereGeometry(.0105, 10, 8), augenM); a.scale.set(1.2, .62, .5); a.position.set(e * .0495, .163, .127); a.visible = false; F.G.head.add(a); return a; });
+  H.setzeLook = s => { sollSilber = s ? 1 : 0; sollTon.setRGB(...[[1, 1, 1], [1.5, 1.38, 1.15], [.72, .8, .95], [.34, .33, .4]][s]); F.ruest.envMapIntensity = [1.6, 2, 1.4, .9][s]; augen.forEach(a => { a.visible = s > 0; }); if (s) augenM.color.set(STUFEN[s].farbe).multiplyScalar(3); };
   H.lookLauf = dt => { const k = 1 - Math.exp(-dt * 5); look.silber.value += (sollSilber - look.silber.value) * k; look.ton.value.lerp(sollTon, k); };
   H.setzeAhnen = s => {
     const alt = H.ahnen; if (alt === s) return; H.ahnen = s; const S = STUFEN[s]; spur.farbe(S.farbe); schwert.stufe(s); fl.stufe(s); H.setzeLook?.(s);

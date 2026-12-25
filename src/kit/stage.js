@@ -48,7 +48,7 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   Object.assign(bl.blendMaterial, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   // Dasselbe gilt für Funken, Staub und Leuchten: nur Farbe auftragen, die Marke darunter stehen lassen
   { const g = renderer.getContext(), alt = g.blendFuncSeparate.bind(g); g.blendFuncSeparate = (a, b, c, d) => a === g.SRC_ALPHA && c === g.ONE && (b === g.ONE && d === g.ONE || b === g.ONE_MINUS_SRC_ALPHA && d === g.ONE_MINUS_SRC_ALPHA) ? alt(a, b, g.ZERO, g.ONE) : alt(a, b, c, d); }
-  const mal = new Malpass(atmos, { low, vignette }); composer.addPass(mal);
+  const mal = new Malpass(atmos, { vignette }); composer.addPass(mal);
   // nächste Lichter für die Lichthöfe im Dunst; neue Lichter: fx.refresh()
   let lamps = [], level = 0, last = 0, acc = 0, n = 0; const p = new THREE.Vector3(), f = new THREE.Vector3(), proxy = [];
   const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();

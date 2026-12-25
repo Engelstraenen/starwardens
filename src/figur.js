@@ -28,8 +28,8 @@ async function ladeNetz(name) {
 }
 const karten = name => Promise.all(['', '_nor', '_orm'].map(e => new THREE.TextureLoader().loadAsync(`assets/tex/${name}${e}.webp`).then(t => { if (!e) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; })));
 export async function ladeFigur(name) {
-  // Geschmiedete Figuren: Rüstung ohne Bilder, dazu ein grobes Netz für Schatten und Ferne; Solaris trägt seinen Kopf mit Bildern
-  if (name !== 'laeufer') { const [N, f, kopf, bilder] = await Promise.all([ladeNetz(name), ladeNetz(name + '_fern'), name === 'solaris' && ladeNetz('solaris_kopf'), name === 'solaris' && karten(name)]); return DATEN[name] = { ...N, fern: f.g, kopf: kopf && kopf.g, map: bilder?.[0], nor: bilder?.[1], orm: bilder?.[2] }; }
+  // Geschmiedete Figuren: ohne Bilder, dazu ein grobes Netz für Schatten und Ferne
+  if (name !== 'laeufer') { const [N, f] = await Promise.all([ladeNetz(name + (name === 'solaris' && matchMedia('(pointer:coarse)').matches ? '_mittel' : '')), ladeNetz(name + '_fern')]); return DATEN[name] = { ...N, fern: f.g }; }
   const [{ k, g }, [map, nor, orm]] = await Promise.all([ladeNetz(name), karten(name)]);
   return DATEN[name] = { k, g, map, nor, orm };
 }
@@ -80,14 +80,14 @@ export function baueFigur(name, o = {}) {
   }
   const halter = new THREE.Group(); halter.add(G.hips); root.add(halter);
   const blitz = { value: 0 }, ton = { value: new THREE.Color(1, 1, 1) }, wehen = { value: new THREE.Vector4() }, silber = { value: 0 }, ruest = D.fern ? ruestStoff(name, blitz, ton, wehen, silber, K.hoehe > 5 ? K.hoehe / 2 : 1) : null;
-  const stoff = D.fern && !D.kopf ? ruest : new THREE.MeshStandardMaterial(Object.assign({ map: D.map, normalMap: D.nor, roughnessMap: D.orm, metalnessMap: D.orm, envMapIntensity: 1.1, normalScale: new THREE.Vector2(1, 1).multiplyScalar(.5) }, o.stoff, { roughness: 1.5, metalness: .4 }));
+  const stoff = D.fern ? ruest : new THREE.MeshStandardMaterial(Object.assign({ map: D.map, normalMap: D.nor, roughnessMap: D.orm, metalnessMap: D.orm, envMapIntensity: 1.1, normalScale: new THREE.Vector2(1, 1).multiplyScalar(.5) }, o.stoff, { roughness: 1.5, metalness: .4 }));
   // Trefferblitz: für zwei, drei Bilder harte Silhouette, Lichtseite gleißend weiß, Schattenseite schwarz
   if (stoff !== ruest) { stoff.onBeforeCompile = sh => { sh.uniforms.uBlitz = blitz; sh.fragmentShader = 'uniform float uBlitz;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 {float al=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),1e-4),an=.36*pow(al,.72)/(.24+pow(al,.72))*1.28;diffuseColor.rgb*=mix(1.12,an/al,.38);}`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(1.4));{float kl=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);reflectedLight.indirectDiffuse+=vec3(.42,.50,.62)*kl*(.07+diffuseColor.rgb*.55);}').replace('#include <opaque_fragment>', BLITZ); }; stoff.customProgramCacheKey = () => 'figur-' + name; }
   root.updateMatrixWorld(true); const haut = new THREE.Skeleton(kn.map(n => G[n])), zieh = (g, m, wirft, faengt = true) => { const x = new THREE.SkinnedMesh(g, m); x.castShadow = wirft; x.receiveShadow = faengt; x.frustumCulled = false; root.add(x); root.updateMatrixWorld(true); x.bind(haut, x.matrixWorld); return x; };
-  const netz = zieh(D.g, ruest || stoff, !D.fern), kopf = D.kopf ? zieh(D.kopf, stoff, true) : null, fernNetz = D.fern ? zieh(D.fern, NURSCHATTEN, true) : null;
+  const netz = zieh(D.g, ruest || stoff, !D.fern), fernNetz = D.fern ? zieh(D.fern, NURSCHATTEN, true) : null;
   const mass = pos.hips.y / rp.hips.y, gw = {}; for (const n in G) gw[n] = new THREE.Quaternion();
-  const F = { blitz, ton, wehen, silber, ruest, kopf, fern: fernNetz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, nr: 0, weich: .2, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
+  const F = { blitz, ton, wehen, silber, ruest, fern: fernNetz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, nr: 0, weich: .2, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
   /** Weit weg reicht das grobe Netz, nah wirft es nur den Schatten */
   let weit = false; F.weit = w => { if (!fernNetz || w === weit) return; weit = w; netz.visible = !w; fernNetz.material = w ? ruest : NURSCHATTEN; };
   const clips = {};

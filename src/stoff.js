@@ -107,9 +107,9 @@ export function khepriBoden(o = {}) {
         f=mix(f,vec3(.40,.285,.20),smoothstep(.25,.75,gn.y)*.5*n2);
         rl=Tn(sNor,v*.064,b)*1.35;float ao=ao3.x;rl+=Tn(sNor,v*.23+.31,b)*1.15;ao*=mix(1.,ao3.x,.7);if(nah>0.){rl+=Tn(sBN,sP*.47,b)*1.*nah;}
         f*=.35+ao*.75;
-        {vec3 wz=vec3(n1-.5,n2-.5,n0-.5);float t1,t2=.5,px=fern*.0011;vec4 B1=bloecke((sP+wz*3.4)*vec3(.26,.17,.26),t1);vec4 B2=vec4(0.,0.,0.,1.);if(nah>0.)B2=bloecke((sP+wz.zxy*1.5)*vec3(.95,.62,.95)+4.,t2);
-         float r1=smoothstep(.042+px*.9,.008,B1.w+(n2-.5)*.05),r2=smoothstep(.050+px,.010,B2.w+(n2-.5)*.07)*nah*step(.38,t1);
-         rl=rl*.42+B1.xyz*vec3(2.,1.5,2.)+B2.xyz*vec3(.85,.7,.85)*nah;f=mix(f,vec3(dot(f,vec3(.33)))*vec3(1.16,1.02,.84),.4);f*=(.60+t1*.78)*(.80+t2*.40);f*=1.+.35*smoothstep(.13,.05,B1.w)*(1.-r1);f*=1.-.88*max(r1,r2*.8);}
+        {vec3 wz=vec3(n1-.5,(n2-.5)*.35,n0-.5);float t1,t2=.5,px=fern*.0011;vec4 B1=bloecke((sP+wz*3.4)*vec3(.26,.17,.26),t1);vec4 B2=vec4(0.,0.,0.,1.);if(nah>0.)B2=bloecke((sP+wz.zxy*1.5)*vec3(.95,.62,.95)+4.,t2);
+         float of=smoothstep(.46,.66,n1*.55+n0*.45+(t1-.5)*.22),r1=smoothstep(.030+px*.6,.004,B1.w)*of,r2=smoothstep(.034+px,.006,B2.w)*nah*step(.55,t1)*of;float ka=smoothstep(.16,.02,B1.w),kb=smoothstep(.13,.02,B2.w)*nah;
+         rl=rl*.80+B1.xyz*vec3(1.5,1.1,1.5)*(1.+ka*.6)+B2.xyz*vec3(.55,.45,.55)*nah*(1.+kb*.5);f=mix(f,vec3(dot(f,vec3(.33)))*vec3(1.16,1.02,.84),.4);f*=(.86+t1*.27)*(.93+t2*.14);f=mix(f,f*(.62+.95*smoothstep(.2,.9,uz*.6+s1*.5)),smoothstep(60.,170.,fern)*.8);f*=1.+.16*ka*(1.-r1);f*=1.-.55*max(r1,r2*.7);}
         col=f;ru=.86;rl*=1.-flach;}
        if(flach>.001){ // Boden: zwei verdrehte Lagen gegen sichtbare Wiederholung
         vec2 u1=sP.xz*.27,u2=mat2(.8,.6,-.6,.8)*sP.xz*.105+.37;float mi=smoothstep(.42,.6,n1+(n2-.5)*.3);
@@ -124,8 +124,8 @@ export function khepriBoden(o = {}) {
         s=mix(s,s*vec3(.80,.77,.74),weg*.5);s*=1.-sp*.42;float pr=step(.35,fract(sP.z*2.6+abs(fract(xw*4.)-.5)*1.4));s*=1.-sp*pr*.16*nah;
         s=mix(s,vec3(.17,.125,.098),smoothstep(.62,.84,n0+(n2-.5)*.25)*.5);
         // Alte Steinplatten unter dem Sand: gerissen, verschoben, mit hellen Bruchkanten
-        {float tp;vec4 P=bloecke(vec3(sP.x+(n1-.5)*4.,0.,sP.z+(n2-.5)*2.4)*vec3(.34,1.,.34)+vec3(0.,.5,0.),tp);float pl=smoothstep(.40,.58,n0*.45+n1*.55+(tp-.5)*.30),ri=smoothstep(.034+fern*.0012,.008,P.w+(n2-.5)*.05)*(1.-smoothstep(35.,90.,fern));
-         s=mix(s,vec3(dot(s,vec3(.33)))*vec3(1.05,.98,.88)*(.62+tp*.62),pl*.72);s*=1.+pl*.30*smoothstep(.12,.05,P.w)*(1.-ri);s*=1.-ri*mix(.18,.82,pl);qr=mix(qr,qr*.45+P.xz*.55,pl);}
+        {float tp;vec4 P=bloecke(vec3(sP.x+(n1-.5)*4.,0.,sP.z+(n2-.5)*.7)*vec3(.34,1.,.34)+vec3(0.,.5,0.),tp);float pl=smoothstep(.40,.58,n0*.45+n1*.55+(tp-.5)*.30),ri=smoothstep(.020+fern*.0010,.003,P.w+(n2-.5)*.012)*(1.-smoothstep(25.,70.,fern));
+         s=mix(s,vec3(dot(s,vec3(.33)))*vec3(1.05,.98,.88)*(.62+tp*.62),pl*.72);s*=1.+pl*.30*smoothstep(.12,.05,P.w)*(1.-ri);s*=1.-ri*.55*pl;qr=mix(qr,qr*.45+P.xz*.55,pl);}
         col=mix(col,s,flach);ru=mix(ru,.97-r1.b*.2,flach);rl+=vec3(qr.x,0.,qr.y)*flach;}
        diffuseColor.rgb=col;roughnessFactor=ru;normal=normalize((viewMatrix*vec4(normalize(gn+rl),0.)).xyz);}`);
   });

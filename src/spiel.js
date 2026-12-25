@@ -22,12 +22,12 @@ import { symbol, zeichne } from './symbole.js';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), body = document.body, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), powerPreference: 'high-performance' }), handy = matchMedia('(pointer:coarse)').matches; renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 2 : 1.75)); renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 1500);
-scene.fog = new THREE.FogExp2(0x3c5c5a, .0062);
+scene.fog = new THREE.FogExp2(0x4c5a62, .0056);
 { const e = new THREE.Scene(); e.add(himmel()); const G = new THREE.PMREMGenerator(renderer); scene.environment = G.fromScene(e, .02, .1, 1000).texture; scene.environmentIntensity = 1.15; G.dispose(); }
 const sun = new THREE.DirectionalLight(0xffdcb8, 4.6), fokus = V(); sun.castShadow = true; { const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 1; c.far = 220; sun.shadow.mapSize.setScalar(2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .06; } scene.add(sun, sun.target);
 const fuell = new THREE.DirectionalLight(0xa8c0e4, .85); scene.add(fuell, fuell.target); const FUELL = new THREE.Vector3(3, 5, 0);   // kühles Gegenlicht von der Kamera her, damit Rückseiten nicht zulaufen
 const W = baueWelt(scene), I = eingabe($('#gl')), FX = effekte(scene), ton = n => { if (AU.c) sfx(n); };
-const S = { lage: 'laden', phase: '', zeit: 0, ziel: null, yaw: Math.PI, pitch: .12, abst: 5.2, fest: null, szene: null, beute: [], wellen: null, spielzeit: 0, tode: 0, besiegt: 0, punkt: null, marken: 0, funde: new Set(), feuer: new Set(), unikate: new Set(), tor: 0 };
+const S = { lage: 'laden', phase: '', zeit: 0, ziel: null, yaw: Math.PI, pitch: .12, abst: 4.7, fest: null, szene: null, beute: [], wellen: null, spielzeit: 0, tode: 0, besiegt: 0, punkt: null, marken: 0, funde: new Set(), feuer: new Set(), unikate: new Set(), tor: 0 };
 const lage = l => { S.lage = l; body.dataset.lage = l; I.aktiv = l === 'spiel'; if (l !== 'spiel') { I.loslassen(); document.exitPointerLock?.(); } };
 
 // ---------- Laden ----------
@@ -37,7 +37,7 @@ const [, ...fig] = await Promise.all(teile.map((n, i) => (i ? n === 'solaris' ? 
 const fl = F => (S.fluegel = baueFluegel(F)), schwert = baueSchwert(), H = baueHeld({ scene, FX, ton, welt: W, schwert, fluegel: fl }), G = baueGegner({ scene, FX, ton, welt: W, held: H });
 const platz = (z, dx, r, s) => { const x = mitte(z) + dx; return [x, hoehe(x, z), z, r, s]; }, tiere = stehend('laeufer', [platz(-33, 11.5, 1.2, 1), platz(-61, -11, -.6, 1.06), platz(-68, 9, 2.2, .94), platz(-24, -12.5, .4, 1)]); scene.add(tiere);
 H.gegner = () => G.liste; H.treffer = o => { bruchwand(o); return G.treffer(o); }; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(0, ORT.start[1]), ORT.start[1]); H.blick = Math.PI;
-const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .42, glow: .14, sky: 0x86aaa4, bloom: .30, exposure: 1.02, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 5 : 9); fx.refresh();
+const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .38, glow: .20, sky: 0x93a3aa, bloom: .30, exposure: 1.02, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 5 : 9); fx.refresh();
 
 const BE = baueBeute({ scene, FX, ton, H });
 /** Bruchwand im Hof: gibt nur schweren Hieben, Sprengungen und Sturzangriffen nach */

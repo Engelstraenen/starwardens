@@ -14,7 +14,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   const L = [], schuesse = [], G = { liste: L, boss: null, zwboss: null };
   const sg = new THREE.CapsuleGeometry(.035, .5, 3, 6).rotateX(Math.PI / 2), sm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(3) });
   // ---------- Nulllegion ----------
-  const fs = new THREE.Shape([[-.05, 0], [.055, 0], [.035, .2], [-.03, .46]].map(a => new THREE.Vector2(...a))), finne = new THREE.ExtrudeGeometry(fs, { depth: .018, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 1 }).rotateY(Math.PI / 2), finneM = alsFigur(new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: .6, metalness: .2 }));
+  const fs = new THREE.Shape([[-.045, 0], [.040, 0], [.012, .12], [-.055, .30]].map(a => new THREE.Vector2(...a))), finne = new THREE.ExtrudeGeometry(fs, { depth: .006, bevelEnabled: true, bevelSize: .005, bevelThickness: .005, bevelSegments: 1 }).rotateY(Math.PI / 2), finneM = alsFigur(new THREE.MeshStandardMaterial({ color: 0x3c3d42, roughness: .38, metalness: .9 }));
   const vorrat = [];
   function legionHolen() { const f = vorrat.pop(); if (f) { f.root.visible = true; return f; } const F = baueFigur('legion', { stoff: { roughness: .6, metalness: .2 } }); const s = new THREE.Mesh(new THREE.BoxGeometry(.012, .15, .02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2418).multiplyScalar(3) })); s.position.set(.03, .1, .115); F.G.head.add(s); for (const e of [1, -1]) { const f = new THREE.Mesh(finne, finneM); f.position.set(e * .2, .1, -.07); f.rotation.set(-.12, 0, -e * .3); f.castShadow = true; F.G.spine003.add(f); } F.sensor = s; scene.add(F.root); return F; }
   /** Kampfautomat setzen. o: { typ, unik, schwer, schuetze } */
