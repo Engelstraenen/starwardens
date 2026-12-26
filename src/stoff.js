@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { chain, noiseTex } from './kit/realism.js';
 
 const L = new THREE.TextureLoader(), cache = {};
+const HANDY = matchMedia('(pointer:coarse)').matches;
 export const manager = THREE.DefaultLoadingManager;
 export function tex(name, srgb = false) {
   if (cache[name]) return cache[name];
-  const t = L.load(`assets/tex/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = L.load(`assets/tex/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = HANDY ? 2 : 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return cache[name] = t;
 }
@@ -81,31 +82,42 @@ export function stoff(farbe, o = {}) {
 }
 
 /** Fels und Boden in einem: geschichteter Fels an Wänden, Sand mit Kieseln auf Flächen, Fahrspuren auf dem Weg */
-export function khepriBoden(o = {}) {
+export function khepriBoden({ schlank = false, ...o } = {}) {
+  // schlank (Handy): je Punkt nur die Seite, die am meisten zeigt (Übergang gestreut), Risse am Boden flach gerechnet, Feinrelief nur nah
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, metalness: 0, ...o });
-  return chain(m, 'khepri', sh => {
+  return chain(m, 'khepri' + schlank, sh => {
     sh.fragmentShader = FERN + fernschatten(sh.fragmentShader);
     Object.assign(sh.uniforms, { sBerg: BERG, sNoise: { value: noiseTex() }, sD: { value: tex('fels_col', true) }, sNor: { value: tex('fels_nr') }, sBC: { value: tex('bruch_col', true) }, sBN: { value: tex('bruch_nr') }, sTC: { value: tex('schotter_col', true) }, sTN: { value: tex('schotter_nr') }, sSC: { value: tex('sand_col', true) }, sSN: { value: tex('sand_nr') } });
     sh.vertexShader = VARY + sh.vertexShader.replace('#include <project_vertex>', VMAIN(false));
-    sh.fragmentShader = `uniform sampler2D sNoise,sD,sNor,sSC,sSN,sBC,sBN,sTC,sTN;${VARY}${RELIEF}
+    sh.fragmentShader = `${schlank ? '#define SCHLANK\n' : ''}uniform sampler2D sNoise,sD,sNor,sSC,sSN,sBC,sBN,sTC,sTN;${VARY}${RELIEF}
       // Gebrochener Fels: jeder Block hat seine eigene Fläche, dazwischen klaffen Risse. xyz = Neigung, w = Abstand zum Riss
       vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
       vec4 bloecke(vec3 p,out float ton){vec3 i0=floor(p-.5),k1=vec3(0.),q1=vec3(0.),q2=vec3(0.);float d1=9.,d2=9.;for(int n=0;n<8;n++){vec3 c=i0+vec3(n&1,(n>>1)&1,(n>>2)&1),q=c+.5+(h3(c)-.5)*.72-p;float d=dot(q,q);if(d<d1){d2=d1;q2=q1;d1=d;k1=c;q1=q;}else if(d<d2){d2=d;q2=q;}}vec3 h=h3(k1+7.3);ton=h.z;return vec4(h-.5,dot(.5*(q1+q2),normalize(q2-q1+1e-5)));}
+      
+      #ifdef SCHLANK
+      vec4 platten(vec2 p,out float ton){vec2 i0=floor(p-.5),k1=vec2(0.),q1=vec2(0.),q2=vec2(0.);float d1=9.,d2=9.;for(int n=0;n<4;n++){vec2 c=i0+vec2(n&1,(n>>1)&1),q=c+.5+(h3(vec3(c.x,0.,c.y)).xz-.5)*.72-p;float d=dot(q,q);if(d<d1){d2=d1;q2=q1;d1=d;k1=c;q1=q;}else if(d<d2){d2=d;q2=q;}}vec3 h=h3(vec3(k1.x,0.,k1.y)+7.3);ton=h.z;return vec4(h-.5,dot(.5*(q1+q2),normalize(q2-q1+1e-5)));}
+      int seite=1;vec4 G(sampler2D t,vec3 p){vec3 x=dFdx(p),y=dFdy(p);vec2 u=seite==0?p.zy:seite==1?p.xz:p.xy,a=seite==0?x.zy:seite==1?x.xz:x.xy,c=seite==0?y.zy:seite==1?y.xz:y.xy;return textureGrad(t,u,a,c);}
+      vec3 T(sampler2D t,vec3 p,vec3 b){return G(t,p).rgb;}
+      vec3 ao3;vec3 Tn(sampler2D t,vec3 p,vec3 b){vec3 c=G(t,p).rgb;ao3=vec3(c.b);vec2 q=c.rg*2.-1.;return seite==0?vec3(0.,q.y,q.x):seite==1?vec3(q.x,0.,q.y):vec3(q,0.);}
+      #else
+      vec4 platten(vec2 p,out float ton){return bloecke(vec3(p.x,.5,p.y),ton);}
       vec3 T(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xz).rgb*b.y+texture2D(t,p.xy).rgb*b.z;}
-      vec3 ao3;vec3 Tn(sampler2D t,vec3 p,vec3 b){vec3 x=texture2D(t,p.zy).rgb,y=texture2D(t,p.xz).rgb,z=texture2D(t,p.xy).rgb;ao3=vec3(x.b*b.x+y.b*b.y+z.b*b.z);return rel(x.rg*2.-1.,y.rg*2.-1.,z.rg*2.-1.,b);}\n` +
+      vec3 ao3;vec3 Tn(sampler2D t,vec3 p,vec3 b){vec3 x=texture2D(t,p.zy).rgb,y=texture2D(t,p.xz).rgb,z=texture2D(t,p.xy).rgb;ao3=vec3(x.b*b.x+y.b*b.y+z.b*b.z);return rel(x.rg*2.-1.,y.rg*2.-1.,z.rg*2.-1.,b);}
+      #endif\n` +
       sh.fragmentShader.replace('#include <normal_fragment_maps>', `
-      {vec3 gn=normalize(sN),b=pow(abs(gn),vec3(5.));b/=b.x+b.y+b.z;float fern=length(vViewPosition),nah=1.-smoothstep(25.,90.,fern);
+      {vec3 gn=normalize(sN),b=pow(abs(gn),vec3(5.));b/=b.x+b.y+b.z;float fern=length(vViewPosition),nah=1.-smoothstep(${schlank ? '10.,32.' : '25.,90.'},fern);
+       ${schlank ? 'float wu=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 bs=pow(b,vec3(3.));bs/=bs.x+bs.y+bs.z;seite=wu<bs.x?0:wu<bs.x+bs.y?1:2;' : ''}
        vec4 N0=texture2D(sNoise,sP.xz*.006),N1=texture2D(sNoise,(sP.xz+sP.y*.7)*.031);float n0=N0.r,n1=N1.r,n2=T(sNoise,sP*.19,b).r;
        float flach=smoothstep(.60,.84,gn.y+(n2-.5)*.26);vec3 rl=vec3(0.),col=vec3(0.);float ru=.95;
        if(flach<.999){ // Fels: Schichtbänke mit harten Kanten, Bruchrelief in drei Größen
         // Fels: fotografierte Schichtwand in zwei Größen, Bruchflächen für die Nähe, Bänke wechseln in Ton und Härte
         float y=sP.y+(n1-.5)*2.2,lage=y*.31,li=floor(lage),lf=fract(lage),uz=mix(fract(sin(li*91.7)*437.5),fract(sin((li+1.)*91.7)*437.5),smoothstep(.75,1.,lf)),s1=texture2D(sNoise,vec2(y*.013,.3)).r;
-        vec3 v=vec3(sP.x+(n0-.5)*9.,sP.y+(n1-.5)*1.6,sP.z+(n0-.5)*9.);vec3 D1=T(sD,v*.064,b),D2=T(sD,v*.23+.31,b),D3=T(sBC,sP*.47,b);
+        vec3 v=vec3(sP.x+(n0-.5)*9.,sP.y+(n1-.5)*1.6,sP.z+(n0-.5)*9.);vec3 D1=T(sD,v*.064,b),D2=${schlank ? 'fern<75.?T(sD,v*.23+.31,b):D1' : 'T(sD,v*.23+.31,b)'},D3=nah>0.?T(sBC,sP*.47,b):vec3(.24,.17,.12);
         vec3 f=mix(D1,D2,.42+(n2-.5)*.5);float hl=dot(f,vec3(.33));f=mix(vec3(hl),f,.62)*vec3(1.12,1.04,1.)*1.18;f*=mix(vec3(1.),D3/vec3(.24,.17,.12),.45*nah);
         f=mix(f,vec3(hl)*vec3(1.45,1.22,1.04)+.03,smoothstep(.45,.95,uz)*.45);f*=.74+s1*.36+uz*.16;
         float streif=texture2D(sNoise,vec2((sP.x+sP.z*.7)*.021+n1*.12+n2*.02,sP.y*.006)).r;f*=mix(1.06,.74,smoothstep(.5,.8,streif));
         f=mix(f,vec3(.40,.285,.20),smoothstep(.25,.75,gn.y)*.5*n2);
-        rl=Tn(sNor,v*.064,b)*1.35;float ao=ao3.x;rl+=Tn(sNor,v*.23+.31,b)*1.15;ao*=mix(1.,ao3.x,.7);if(nah>0.){rl+=Tn(sBN,sP*.47,b)*1.*nah;}
+        rl=Tn(sNor,v*.064,b)*1.35;float ao=ao3.x;${schlank ? 'if(fern<45.)' : ''}{rl+=Tn(sNor,v*.23+.31,b)*1.15;ao*=mix(1.,ao3.x,.7);}if(nah>0.){rl+=Tn(sBN,sP*.47,b)*1.*nah;}
         f*=.35+ao*.75;
         {vec3 wz=vec3(n1-.5,(n2-.5)*.35,n0-.5);float t1,t2=.5,px=fern*.0011;vec4 B1=bloecke((sP+wz*3.4)*vec3(.26,.17,.26),t1);vec4 B2=vec4(0.,0.,0.,1.);if(nah>0.)B2=bloecke((sP+wz.zxy*1.5)*vec3(.95,.62,.95)+4.,t2);
          float of=smoothstep(.46,.66,n1*.55+n0*.45+(t1-.5)*.22),r1=smoothstep(.030+px*.6,.004,B1.w)*of,r2=smoothstep(.034+px,.006,B2.w)*nah*step(.55,t1)*of;float ka=smoothstep(.16,.02,B1.w),kb=smoothstep(.13,.02,B2.w)*nah;
@@ -124,7 +136,7 @@ export function khepriBoden(o = {}) {
         s=mix(s,s*vec3(.80,.77,.74),weg*.5);s*=1.-sp*.42;float pr=step(.35,fract(sP.z*2.6+abs(fract(xw*4.)-.5)*1.4));s*=1.-sp*pr*.16*nah;
         s=mix(s,vec3(.17,.125,.098),smoothstep(.62,.84,n0+(n2-.5)*.25)*.5);
         // Alte Steinplatten unter dem Sand: gerissen, verschoben, mit hellen Bruchkanten
-        {float tp;vec4 P=bloecke(vec3(sP.x+(n1-.5)*4.,0.,sP.z+(n2-.5)*.7)*vec3(.34,1.,.34)+vec3(0.,.5,0.),tp);float pl=smoothstep(.40,.58,n0*.45+n1*.55+(tp-.5)*.30),ri=smoothstep(.020+fern*.0010,.003,P.w+(n2-.5)*.012)*(1.-smoothstep(25.,70.,fern));
+        {float tp;vec4 P=platten(vec2(sP.x+(n1-.5)*4.,sP.z+(n2-.5)*.7)*.34,tp);float pl=smoothstep(.40,.58,n0*.45+n1*.55+(tp-.5)*.30),ri=smoothstep(.020+fern*.0010,.003,P.w+(n2-.5)*.012)*(1.-smoothstep(25.,70.,fern));
          s=mix(s,vec3(dot(s,vec3(.33)))*vec3(1.05,.98,.88)*(.62+tp*.62),pl*.72);s*=1.+pl*.30*smoothstep(.12,.05,P.w)*(1.-ri);s*=1.-ri*.55*pl;qr=mix(qr,qr*.45+P.xz*.55,pl);}
         col=mix(col,s,flach);ru=mix(ru,.97-r1.b*.2,flach);rl+=vec3(qr.x,0.,qr.y)*flach;}
        diffuseColor.rgb=col;roughnessFactor=ru;normal=normalize((viewMatrix*vec4(normalize(gn+rl),0.)).xyz);}`);

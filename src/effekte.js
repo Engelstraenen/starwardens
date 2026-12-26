@@ -65,7 +65,7 @@ export function effekte(scene) {
   FX.asche = (pos, n = 14) => { for (let i = 0; i < n; i++) { const o = f[fi = (fi + 1) % FN]; o.p.copy(pos).add(v.set(R(-.7, .7), R(-.5, .7), R(-.7, .7))); o.v.set(R(-1.5, 1.5), R(.1, 1.7), R(-1.5, 1.5)); o.l = o.d = R(.7, 1.6); o.c.set(0xff5a26).multiplyScalar(R(.7, 2.2)); o.g = -.35; } };
   // Bildwucht: Unschärfe zum Einschlag hin, kurzer Zug der Kamera, Stoß in Schlagrichtung
   const wo = new THREE.Vector3(); FX.zug = 0; FX.ruhig = ruhig; FX.kick = new THREE.Vector3();
-  FX.wucht = (pos, k, dir) => { if (ruhig) k *= .3; wo.copy(pos); WUCHT.value.z = Math.min(1.1, Math.max(WUCHT.value.z, k)); FX.zug = Math.min(1, Math.max(FX.zug, k)); if (dir) FX.kick.copy(dir).multiplyScalar(k * .16); };
+  FX.wucht = (pos, k, dir) => { if (ruhig) k *= .3; wo.copy(pos); WUCHT.value.z = Math.min(1.1, Math.max(WUCHT.value.z, k)); FX.zug = Math.min(1, Math.max(FX.zug, k)); if (dir) FX.kick.copy(dir).multiplyScalar(k * .09); };
   /** Röntgenbild bei schweren Volltreffern: Schirm weiß, Ziel blau mit Rissen. Selten und kurz, bei reduzierter Bewegung nie */
   const ro = ROENTGEN.value, rp = new THREE.Vector3(); let rPause = 0, rTreffer = 0; FX.durch = null;
   FX.roentgen = (pos, F, treffer) => { if (ruhig || rPause > 0 || !F || (treffer && rTreffer > 0)) return; rPause = 3; rTreffer = 20; rp.copy(pos); ro.w = 0; ro.z = 1; FX.durch = F; F.blitz.value = 2; FX.stopp(.17); };

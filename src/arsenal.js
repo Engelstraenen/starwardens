@@ -54,18 +54,18 @@ export const TECHNIK = [
 ];
 const K = (id, name, kurz, preis, text, pause) => ({ id, name, kurz, preis, text, pause });
 export const KUNST = [
-  K('klingensturm', 'Klingensturm', 'Sturm', 0, 'Sechs Hiebe in einer Sekunde', 9),
-  K('loewenhatz', 'Löwenhatz', 'Hatz', 2, 'Springt nacheinander zu fünf Gegnern', 13),
-  K('federfaecher', 'Federfächer', 'Fächer', 2, 'Neun Stahlfedern nach vorn', 10),
-  K('knaufstoss', 'Knaufstoß', 'Knauf', 2, 'Bricht die Haltung sofort', 14),
-  K('erdriss', 'Erdriss', 'Riss', 2, 'Spalte im Boden, 16 Meter weit', 11),
-  K('mahlstrom', 'Mahlstrom', 'Strom', 3, 'Zieht Gegner an und dreht durch', 15),
-  K('himmelssturz', 'Himmelssturz', 'Sturz', 3, 'Sprung auf das Ziel, wo es auch steht', 13),
-  K('stahlregen', 'Stahlregen', 'Regen', 3, 'Federn fallen auf jeden Gegner', 18),
-  K('eisenhaut', 'Eisenhaut', 'Eisen', 3, 'Sechs Sekunden kein Taumeln, halber Schaden', 20),
-  K('spiegelklinge', 'Spiegelklinge', 'Spiegel', 3, 'Vier Sekunden pariert Solaris von selbst', 20),
-  K('zeitbruch', 'Ruhepuls', 'Puls', 4, 'Alles ringsum wird für Sekunden langsam', 24),
-  K('irianszorn', 'Irians Zorn', 'Zorn', 4, 'Acht Sekunden 40 Prozent mehr Schaden', 26),
+  K('klingensturm', 'Klingensturm', 'Sturm', 0, 'Sechs Hiebe in einer Sekunde', 14),
+  K('loewenhatz', 'Löwenhatz', 'Hatz', 2, 'Springt nacheinander zu fünf Gegnern', 20),
+  K('federfaecher', 'Federfächer', 'Fächer', 2, 'Neun Stahlfedern nach vorn', 16),
+  K('knaufstoss', 'Knaufstoß', 'Knauf', 2, 'Bricht die Haltung sofort', 22),
+  K('erdriss', 'Erdriss', 'Riss', 2, 'Spalte im Boden, 16 Meter weit', 18),
+  K('mahlstrom', 'Mahlstrom', 'Strom', 3, 'Zieht Gegner an und dreht durch', 24),
+  K('himmelssturz', 'Himmelssturz', 'Sturz', 3, 'Sprung auf das Ziel, wo es auch steht', 20),
+  K('stahlregen', 'Stahlregen', 'Regen', 3, 'Federn fallen auf jeden Gegner', 28),
+  K('eisenhaut', 'Eisenhaut', 'Eisen', 3, 'Sechs Sekunden kein Taumeln, halber Schaden', 32),
+  K('spiegelklinge', 'Spiegelklinge', 'Spiegel', 3, 'Vier Sekunden pariert Solaris von selbst', 32),
+  K('zeitbruch', 'Ruhepuls', 'Puls', 4, 'Alles ringsum wird für Sekunden langsam', 38),
+  K('irianszorn', 'Irians Zorn', 'Zorn', 4, 'Acht Sekunden 40 Prozent mehr Schaden', 42),
 ];
 const P = (id, name, preis, text) => ({ id, name, preis, text, passiv: true });
 export const PASSIV = [

@@ -23,6 +23,6 @@ export function baueKuenste({ H, FX, ton, starte, folge, ziel }) {
     name,
     /** Belegung ändern. Zwei passive Künste gleichzeitig sind nicht erlaubt. */
     lege(i, id) { const k = name(id), a = 1 - i; if (!k || !H.kunstKann.has(id)) return 'nein'; if (H.kunst[a] === id) H.kunst[a] = H.kunst[i]; const o = name(H.kunst[a]); if (k.passiv && o?.passiv) return 'passiv'; H.kunst[i] = id; return 'ok'; },
-    start(i) { const k = name(H.kunst[i]); if (!k || k.passiv || (H.kunstPause[k.id] || 0) > 0 || !H.boden || H.move?.special || H.starr > 0) return false; H.kunstPause[k.id] = k.pause; H.move = null; H.lade = 0; H.kette = ''; W[k.id](); H.beiKunst?.(k); return true; },
+    start(i) { const k = name(H.kunst[i]); if (!k || k.passiv || (H.kunstPause[k.id] || 0) > 0 || H.sperre > 0 || !H.boden || H.move?.special || H.starr > 0) return false; H.kunstPause[k.id] = k.pause; H.sperre = 4; H.move = null; H.lade = 0; H.kette = ''; W[k.id](); H.beiKunst?.(k); return true; },
   };
 }

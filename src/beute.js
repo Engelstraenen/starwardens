@@ -19,7 +19,7 @@ export const ITEMS = [
   I('wassermuenze', 'amulett', 1, 'Wassermünze', 'Heilung wirkt um 75 Prozent stärker', { heil: .75 }, 'Gut für einen Krug, solange Krail nicht zählt.'),
   I('trommelfell', 'amulett', 1, 'Zwillingssiegel', 'Nach einer Vollstreckung sechs Sekunden 30 Prozent mehr Schaden', {}, 'Links hielt, rechts schnitt.'),
   I('taktgeber', 'amulett', 1, 'Herz des Taktgebers', 'Paraden füllen Munition und verkürzen Kampfkünste um zwei Sekunden', {}, 'Es schlägt noch.'),
-  I('sternkarte', 'amulett', 2, 'Karte des Sternennetzes', 'Specials kosten 35 statt 50 Energie', {}, 'Ein Tor ist mit Tinte umkreist. Daneben steht dein Name.'),
+  I('sternkarte', 'amulett', 2, 'Karte des Sternennetzes', 'Ehre und Wut füllen sich 40 Prozent schneller', {}, 'Ein Tor ist mit Tinte umkreist. Daneben steht dein Name.'),
 ];
 export const item = id => ITEMS.find(i => i.id === id);
 /** Was gewöhnliche Gegner fallen lassen können */

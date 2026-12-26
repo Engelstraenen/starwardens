@@ -31,7 +31,7 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   if (!sun) scene.traverse(o => { if (!sun && o.isDirectionalLight) sun = o; });
   if (!sun) { sun = new THREE.DirectionalLight(0xbfd4ff, 2); sun.position.set(-12, 20, 9); scene.add(sun, sun.target); }
   const low = (quality || (isTouch() ? 'low' : 'high')) === 'low';
-  renderer.shadowMap.enabled = true; installSoftShadows(renderer, low ? { blockers: 5, samples: 8 } : { blockers: 8, samples: 14 });
+  renderer.shadowMap.enabled = true; installSoftShadows(renderer, low ? { blockers: 4, samples: 6 } : { blockers: 8, samples: 14 });
   if (!sun.castShadow) { sun.castShadow = true; const c = sun.shadow.camera; c.left = c.bottom = -20; c.right = c.top = 20; c.near = .5; c.far = 90; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; }
   sun.shadow.radius = softness; renderer.toneMapping = THREE.ACESFilmicToneMapping; if (exposure) renderer.toneMappingExposure = exposure;
   // ohne Umgebungsbild wäre Metall schwarz: einfacher Himmel mit warmem und kühlem Lichtfeld
@@ -52,9 +52,12 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   // nächste Lichter für die Lichthöfe im Dunst; neue Lichter: fx.refresh()
   let lamps = [], level = 0, last = 0, acc = 0, n = 0; const p = new THREE.Vector3(), f = new THREE.Vector3(), proxy = [];
   const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
-  const grund = renderer.getPixelRatio(), dichte = v => { renderer.setPixelRatio(v); composer.setPixelRatio(v); };
+  const grund = renderer.getPixelRatio(), stufen = low ? [grund, 1.5, 1.3, 1.15, 1] : [grund, 1.4, 1.2, 1.05, .9], dichte = v => composer.setPixelRatio(v);   // die Leinwand bleibt scharf, nur die Szene wird kleiner gerechnet
   // Schatten nie ganz abschalten: das würde alle Shader neu bauen und das Spiel anhalten. Stattdessen seltener zeichnen
-  let takt = 1, bildNr = 0; const setLevel = v => { level = v; if (v === 1) { dichte(Math.min(1.4, grund)); refl && refl.setScale(.25); } if (v === 2) { takt = 2; dichte(Math.min(1.05, grund)); } if (v === 3) { atmos.sparsam = true; bl.enabled = false; if (refl) refl.enabled = false; dichte(Math.min(.9, grund)); } if (v === 4) { takt = 4; dichte(Math.min(.7, grund)); } };
+  let takt = 1, bildNr = 0; // Dunst und Verschattung bleiben immer an, sonst kippt das Bild ins Dunkle; das Bild wird nie gröber als ein Bildpunkt je CSS-Punkt
+  const setLevel = v => { level = v; takt = v > 2 ? 3 : v > 1 ? 2 : 1; bl.enabled = v < 4; if (refl) { refl.setScale(v ? .25 : low ? .35 : .5); refl.enabled = v < 3; } dichte(Math.min(stufen[v], grund)); };
+  const zeiten = [], pech = [0, 0, 0, 0, 0], grenze = low ? 30 : 22; let ruhe = 0;
+  if (low) setLevel(1);   // Handys fangen eine Stufe tiefer an und steigen, wenn Luft ist
   return {
     composer, atmos, bloom: bl, reflection: refl, sun, refresh, setLevel, get level() { return level; },
     setSize(w, h) { renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
@@ -63,7 +66,8 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
       WIND.time.value = t; f.copy(focus ? (focus.isVector3 ? focus : focus.position) : camera.position);
       for (const q of proxy) { q.l.getWorldPosition(q.position); q.d = q.position.distanceToSquared(f); } proxy.sort((a, b) => a.d - b.d); atmos.setLights(proxy);
       if (refl) refl.update(); if (takt > 1) { sun.shadow.autoUpdate = false; if (bildNr++ % takt === 0) sun.shadow.needsUpdate = true; } composer.readBuffer = bild2; composer.writeBuffer = bild1; mal.f.e.value = renderer.toneMappingExposure / .6; mal.m.t.value = t % 60; composer.render();
-      if (adaptive) { const now = performance.now(); if (last && now - last < 400) { acc += now - last; if (++n >= 20 && acc > 1200) { if (acc / n > 24 && level < 4) setLevel(level + (acc / n > 50 && level < 3 ? 2 : 1)); acc = n = 0; } } last = now; }
+      if (adaptive) { const now = performance.now(); // Median statt Mittel: einzelne Hänger beim Laden zählen nicht. Wird es dauerhaft leicht, geht die Schärfe wieder hoch
+        if (last && now - last < 400) { zeiten.push(now - last); acc += now - last; if (zeiten.length >= 40 && acc > 1800) { const m = zeiten.sort((a, b) => a - b)[zeiten.length >> 1]; zeiten.length = acc = 0; if (++ruhe > 2) { if (m > grenze && level < 4) { pech[level]++; setLevel(level + (m > grenze * 2 && level < 3 ? 2 : 1)); ruhe = 0; } else if (m < grenze * .62 && level > 0 && pech[level - 1] < 2 && ruhe > 5) { setLevel(level - 1); ruhe = 0; } } } } last = now; }
     }
   };
 }

@@ -30,6 +30,8 @@ export const SUPER = [null,
   { L: ['Superschlag Kreuzstern', 'kreuzstern:120'], S: ['Superschlag Stiller Schnitt', 'stille:140'] },
   { L: ['Superschlag Klingenorkan', 'orkan:120 lade2:140!^'], S: ['Superschlag Doppelsalto', 'ramme:70 doppelsalto:190!'] },
   { L: ['Superschlag Sternenorkan', 'orkan:130 lade3:330!*'], S: ['Superschlag Mondfall', 'mondfall:170^ lade3:310!*'] }];
+/** Energie je Superschlag, nach Ladestufe */
+export const SUPERPREIS = [0, 20, 30, 40];
 
 // ---------- Skilltree: jede Folge ab drei Hieben und jeder Superschlag wird mit Lernpunkten freigeschaltet ----------
 const EIGEN = { LLL: 'Dreierschlag', SSS: 'Eisenfolge', LLLL: 'Vierklang', SLLL: 'Klingenregen', SSSL: 'Löwenpranke' };
@@ -45,7 +47,7 @@ export const KNOTEN = (() => {
   for (const [l] of LINIEN) if (l !== 'C') bau(l, null, 0, 8);
   const c = (id, f, x, y, eltern, name, text, preis, stufe) => a.push({ id, f, linie: 'C', x, y, eltern, frei: !preis, name, text, preis, stufe });
   c('lade1', 'C', 0, 3.5, null, 'Laden, Stufe I', 'Schwere Taste halten und loslassen', 0, 1); c('lade2', 'C', 1, 3.5, 'lade1', 'Laden, Stufe II', 'Länger halten für den doppelten Schaden', 1, 2); c('lade3', 'C', 2, 3.5, 'lade2', 'Laden, Stufe III', 'Volle Ladung: Solaris springt und spaltet den Boden', 2, 4);
-  SUPER.forEach((x, i) => { if (x) for (const k of ['L', 'S']) c('X' + i + k, k + 'C', i, k === 'L' ? i - .5 : 7.5 - i, 'lade' + i, x[k][0], `Zwei Hiebe oder mehr, der letzte ${k === 'L' ? 'leicht' : 'schwer'}, dann laden bis Stufe ${'I'.repeat(i)}`, i, [0, 2, 3, 5][i]); });
+  SUPER.forEach((x, i) => { if (x) for (const k of ['L', 'S']) c('X' + i + k, k + 'C', i, k === 'L' ? i - .5 : 7.5 - i, 'lade' + i, x[k][0], `Zwei Hiebe oder mehr, der letzte ${k === 'L' ? 'leicht' : 'schwer'}, dann laden bis Stufe ${'I'.repeat(i)}. Kostet ${SUPERPREIS[i]} Energie`, i, [0, 2, 3, 5][i]); });
   return a;
 })();
 const NACH_F = Object.fromEntries(KNOTEN.filter(k => k.linie !== 'C').map(k => [k.f, k.id]));

@@ -16,7 +16,8 @@ export function baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, pla
     ['Laden', () => taste('Rechtsklick halten, bis es blitzt, dann loslassen', 'Y halten, bis es blitzt, dann loslassen', '[[charge]] halten, bis es blitzt, dann loslassen'), () => { if (/C/.test(H.kette) || (H.letzteZeit > 0 && /C/.test(H.letzte))) z.a = 1; return z.a || Math.min(.9, H.lade / .38 * .9); }, ['charge'], { f: 'C' }],
     ['Parade', () => `Blitzt der Gegner golden: ${taste('F', 'LB', '[[schild]]')} kurz antippen, wenn er zuschlägt. Zweimal.`, () => { if (puppe && puppe.z === 'steh') puppe.warte = Math.min(puppe.warte, .5); return (z.p || 0) / 2; }, ['schild'], { greift: true }],
     ['Vollstrecken', () => 'Kniet ein Gegner, geh zu ihm und schlag zu.', () => { if (H.opfer) z.a = 1; if (puppe && !z.a && puppe.z !== 'opfer' && !puppe.tot) { if (puppe.z !== 'gebrochen') { puppe.z = 'gebrochen'; puppe.F.spiel('Crouch_Idle_Loop', { fade: .12 }); } puppe.t = 0; } return z.a || 0; }, ['schlag']],
-    ['Special', () => `${taste('Q', 'RB', '[[roar]]')} löst dein Special aus. Es kostet Energie, die du mit Treffern füllst.`, () => { if (H.move?.special && H.move.tu) z.a = 1; else if (!z.a) H.en = 100; return z.a || 0; }, ['special1']],
+    ['Ehre', () => `Treffer füllen deine Ehre, den goldenen Kreis. Ist er voll, löst ${taste('Q', 'RB', '[[aurora]]')} dein erstes Special aus.`, () => { if (H.ruhm >= 100) z.voll = 1; if (z.voll && H.ruhm < 100) z.a = 1; else if (!z.a) H.ruhm = Math.max(H.ruhm, 75); return z.a || Math.max(0, (H.ruhm - 75) / 25 * .9); }, ['schlag', 'special1']],
+    ['Wut', () => `Jeder Treffer, den du einsteckst, füllt deine Wut, den roten Kreis. Jetzt ist er voll: ${taste('E', 'RT', '[[roar]]')} löst sie aus.`, () => { if (!z.w) { z.w = 1; H.wut = 100; } if (H.move?.special && H.move.tu && H.wut < 100) z.a = 1; return z.a || 0; }, ['special2']],
     ['Skilltree', () => `Du hast einen Lernpunkt. Öffne das Arsenal mit ${taste('T', 'der Ansicht-Taste', '[[pause]]')} und lerne eine Kombo.`, () => { if (H.kann.size > kann0) { gelernt = [...H.kann].at(-1); return 1; } return 0; }, ['pause']],
     ['Deine neue Kombo', () => `${knoten(gelernt)?.name}: Probier sie aus.`, () => kette(knoten(gelernt).f)(), ['schlag', 'charge'], { neu: true }],
   ];
@@ -34,5 +35,5 @@ export function baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, pla
     if (pause > 0) { if ((pause -= dt) <= 0) weiter(); return; }
     const f = Math.min(1, LEKTION[nr][2](dt) || 0); balken.style.transform = `scaleX(${f})`; if (f >= 1) { pause = 1.1; E.classList.add('ok'); titel.textContent = 'Geschafft'; knoepfe([]); ton('level'); FX.welle(H.pos, 2.6, .5); }
   };
-  L.nr = () => nr; return L;
+  L.nr = () => nr; L.weiter = weiter; return L;
 }

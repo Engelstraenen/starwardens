@@ -178,7 +178,7 @@ function flimmer() {
 }
 
 export function baueWelt(scene) {
-  const W = { lichter: [], t: 0, blocker: [] }, m = mats(), boden = khepriBoden(); bergschatten();
+  const W = { lichter: [], t: 0, blocker: [] }, m = mats(), boden = khepriBoden({ schlank: matchMedia('(pointer:coarse)').matches }); bergschatten();
   const g = new THREE.Mesh(gelaende(), boden); g.receiveShadow = g.castShadow = true; g.userData.noEnhance = true; scene.add(g);
   W.himmel = himmel(); scene.add(W.himmel);
   // Fernkulisse

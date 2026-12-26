@@ -45,11 +45,15 @@ export class Malpass extends Pass {
         gl_FragColor=vec4(max(um,kn*.5)*fig*(1.-smoothstep(14.,40.,d))*step(z,.99999)*(1.-eff),0.,0.,1.);}` });
     this.m = { tL: { value: this.rl.texture }, tC: { value: this.rt.texture }, tD: atmos.u.tD, tN: { value: noiseTex() }, nf: atmos.cu.nf, px: { value: new THREE.Vector2() }, s: { value: 1 }, t: { value: 0 }, v: { value: vignette }, wu: WUCHT, ro: ROENTGEN };
     this.malen = new THREE.ShaderMaterial({ uniforms: this.m, vertexShader: VS, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: `uniform sampler2D tC,tD,tN,tL;uniform vec2 px,nf;uniform float s,t,v;uniform vec3 wu;uniform vec4 ro;varying vec2 u;
-      float L(vec3 c){return dot(c,vec3(.30,.59,.11));} vec4 T(vec2 o){return texture2D(tC,u+o*px);} float Z(vec2 o){return texture2D(tD,u+o*px).r;}
+      float L(vec3 c){return dot(c,vec3(.30,.59,.11));} vec4 T(vec2 o){return texture2D(tC,u+o*px);}
+      // Kanten glätten entlang ihrer Richtung; zugleich weiches Hochrechnen, wenn die Szene kleiner gerechnet ist als der Bildschirm
+      vec3 glatt(vec3 m){float a=L(T(vec2(-1.,-1.)).rgb),b=L(T(vec2(1.,-1.)).rgb),c=L(T(vec2(-1.,1.)).rgb),d=L(T(vec2(1.,1.)).rgb),l=L(m),mn=min(l,min(min(a,b),min(c,d))),mx=max(l,max(max(a,b),max(c,d)));if(mx-mn<.04)return m;
+        vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float k=max((a+b+c+d)*.03,.0078);r=clamp(r/(min(abs(r.x),abs(r.y))+k),-6.,6.);
+        vec3 A=.5*(T(r*(1./3.-.5)).rgb+T(r*(2./3.-.5)).rgb),B=A*.5+.25*(T(r*-.5).rgb+T(r*.5).rgb);float q=L(B);return q<mn||q>mx?A:B;} float Z(vec2 o){return texture2D(tD,u+o*px).r;}
       // Riss: gezackte Linie vom Einschlag aus, mit Ästen
       float riss(vec2 p,float w0,float len,float sd){p=mat2(cos(w0),-sin(w0),sin(w0),cos(w0))*p;float x=clamp(p.x/len,0.,1.),y=p.y+(texture2D(tN,vec2(p.x*1.1+sd,sd)).r-.5)*.16*smoothstep(0.,.12,p.x)+(texture2D(tN,vec2(p.x*4.+sd,sd*3.)).r-.5)*.05;return step(0.,p.x)*step(p.x,len)*(.0027*(1.-x*.7))/(abs(y)+.0010);}
       void main(){
-        vec4 m0=T(vec2(0.));float z=Z(vec2(0.)),d=nf.x*nf.y/(nf.y-z*(nf.y-nf.x)),A_=m0.a,fig=1.-smoothstep(.55,.95,A_);float eff=smoothstep(.60,.68,A_)*(1.-smoothstep(.82,.90,A_));fig=max(fig,eff);
+        vec4 m0=T(vec2(0.));m0.rgb=glatt(m0.rgb);float z=Z(vec2(0.)),d=nf.x*nf.y/(nf.y-z*(nf.y-nf.x)),A_=m0.a,fig=1.-smoothstep(.55,.95,A_);float eff=smoothstep(.60,.68,A_)*(1.-smoothstep(.82,.90,A_));fig=max(fig,eff);
         // Schärfe: hebt feine Zeichnung, wo Platz nach oben und unten ist, ohne Säume
         vec3 a=T(vec2(0.,-1.)).rgb,b=T(vec2(-1.,0.)).rgb,c=T(vec2(1.,0.)).rgb,e=T(vec2(0.,1.)).rgb,mn=min(m0.rgb,min(min(a,b),min(c,e))),mx=max(m0.rgb,max(max(a,b),max(c,e)));
         vec3 ka=sqrt(clamp(min(mn,1.-mx)/max(mx,1e-3),0.,1.))*-.17*(1.-smoothstep(50.,140.,d)),o=clamp(((a+b+c+e)*ka+m0.rgb)/(1.+4.*ka),0.,1.);float zeich=clamp((L(a+b+c+e)*.25-L(m0.rgb))*5.,0.,1.);
