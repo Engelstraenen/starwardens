@@ -4,6 +4,7 @@ import { punktlicht } from './licht.js';
 import { noise3, fbm3, seeded, noiseTex, rockGeo, particleField, chain, WIND } from './kit/realism.js';
 import { patina, stoff, khepriBoden, BERG } from './stoff.js';
 import { Bau } from './bau.js';
+import { baueBasalt } from './basalt.js';
 
 /** Richtung zur Sonne, für Licht, Himmel und Dunst dieselbe */
 export const SONNE = new THREE.Vector3(-64, 54, -52);
@@ -115,7 +116,7 @@ function viadukt(b, y, z, x0, x1) { // Schienenbrücke auf Steinpfeilern
   for (const s of [-1, 1]) b.kasten(stahl, x1 - x0, .2, .14, [(x0 + x1) / 2, y, z + s * 1.15]);
 }
 function foerderturm(b, h, w = 5) {
-  const { stahl, rost, stein, dunkel, lampe } = mats(); b.kasten(stein, w * 1.5, h * .3, w * 1.5, [0, h * .15, 0]); b.kasten(stein, w * 1.65, 1.2, w * 1.65, [0, h * .3, 0]);
+  const { stahl, rost, stein, dunkel, lampe } = mats(); b.kasten(stein, w * 1.5, h * .3 + 18, w * 1.5, [0, h * .15 - 9, 0]); b.kasten(stein, w * 1.65, 1.2, w * 1.65, [0, h * .3, 0]);
   const e = (s, t, y) => { const k = lerp(w * .62, w * .42, (y - h * .3) / (h * .7)); return [s * k, y, t * k]; };
   for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.stab(rost, e(s, t, h * .3), e(s, t, h), .32);
   for (let i = 0, N = floor(h / 5); i < N; i++) { const y0 = h * .3 + h * .7 * i / N, y1 = h * .3 + h * .7 * (i + 1) / N; for (const [p, q] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { b.stab(stahl, e(...p, y0), e(...q, y1), .12); b.stab(stahl, e(...q, y0), e(...p, y1), .12); b.stab(rost, e(...p, y1), e(...q, y1), .16); } }
@@ -227,7 +228,7 @@ export function baueWelt(scene) {
   { const [bx, bz] = KAMMER.wand, G = new THREE.Group(), geo = rockGeo(5), RB = seeded(77), q = (a, b) => a + RB() * (b - a); for (let i = 0; i < 26; i++) { const o = new THREE.Mesh(geo, boden); o.position.set(bx + q(-1, 1), hoehe(bx, bz) + q(0, 4.6), bz + q(-3.4, 3.4)); o.rotation.set(q(0, 6), q(0, 6), q(0, 6)); o.scale.set(q(.8, 1.4), q(.7, 1.3), q(.9, 1.7)); o.castShadow = o.receiveShadow = true; o.userData.noEnhance = true; G.add(o); } scene.add(G); const bl = [bx, bz, 3.6]; W.bruch = { p: new THREE.Vector3(bx, hoehe(bx, bz), bz), kraft: 3, zu: true, G, bl }; W.blocker.push(bl); }
   W.brichAuf = () => { const B = W.bruch; if (!B.zu) return; B.zu = false; scene.remove(B.G); W.blocker.splice(W.blocker.indexOf(B.bl), 1); };
   { const [x, z] = NADEL, y = hoehe(x, z); W.lichter.push(new THREE.Vector3(x + 1.5, y + 1.6, z), new THREE.Vector3(KAMMER.x1, hoehe(KAMMER.x1, KAMMER.z) + 2.4, KAMMER.z)); }
-  W.zug = zug(); W.zug.rotation.y = PI / 2; W.zug.position.set(-200, W.gleisY, W.gleisZ); scene.add(W.zug);
+  W.basalt = baueBasalt(scene, W, ORT, mitte, hoehe, breite); W.zug = zug(); W.zug.rotation.y = PI / 2; W.zug.position.set(-200, W.gleisY, W.gleisZ); scene.add(W.zug);
   // Staubschwaden
   for (const [x, y, z, sx, sz] of [[0, 0, -30, 26, 20], [0, 0, -80, 20, 20], [0, -26, -138, 60, 14], [0, 0, -210, 34, 34], [0, 0, -350, 50, 50]]) { const p = particleField({ pos: [x, y + .6, z], n: 46, spread: [sx, .8, sz], rise: 2.6, out: 7, size: 13, life: 15, color: 0x9c8d7e, alpha: y < -5 ? .14 : .05 }); scene.add(p); }
   scene.add(flimmer());

@@ -36,12 +36,16 @@ const beginn = performance.now();
 const [, ...fig] = await Promise.all(teile.map((n, i) => (i ? n === 'solaris' ? ladeKampf(n).then(() => ladeFigur(n)) : ladeFigur(n) : ladeSkelett()).then(r => (schritt(), r))));
 const fl = F => (S.fluegel = baueFluegel(F)), schwert = baueSchwert(), H = baueHeld({ scene, FX, ton, welt: W, schwert, fluegel: fl }), G = baueGegner({ scene, FX, ton, welt: W, held: H });
 const platz = (z, dx, r, s) => { const x = mitte(z) + dx; return [x, hoehe(x, z), z, r, s]; }, tiere = stehend('laeufer', [platz(-33, 11.5, 1.2, 1), platz(-61, -11, -.6, 1.06), platz(-68, 9, 2.2, .94), platz(-24, -12.5, .4, 1)]); scene.add(tiere);
-H.gegner = () => G.liste; H.treffer = o => { bruchwand(o); return G.treffer(o); }; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(0, ORT.start[1]), ORT.start[1]); H.blick = Math.PI;
+H.gegner = () => G.liste; H.treffer = o => { bruchwand(o); saeulen(o); return G.treffer(o); }; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(0, ORT.start[1]), ORT.start[1]); H.blick = Math.PI;
 const fx = realism(renderer, scene, camera, { sun, look: 'dry', enhance: false, reflection: false, haze: .38, glow: .20, sky: 0x93a3aa, bloom: .30, exposure: handy ? 1.36 : 1.12, focus: fokus, adaptive: !Q.has('test') }), lichter = lichtvorrat(scene, handy ? 4 : 9); fx.refresh();
 const HELL = [['Normal', 1], ['Hell', 1.3], ['Sehr hell', 1.65]], grundlicht = renderer.toneMappingExposure; let hellNr = 0; try { hellNr = +localStorage.getItem('starwardens-hell') || 0; } catch {} const helligkeit = n => { hellNr = n % HELL.length; renderer.toneMappingExposure = grundlicht * HELL[hellNr][1]; try { localStorage.setItem('starwardens-hell', hellNr); } catch {} }; helligkeit(hellNr);
 
 const BE = baueBeute({ scene, FX, ton, H });
 /** Bruchwand im Hof: gibt nur schweren Hieben, Sprengungen und Sturzangriffen nach */
+/** Basaltsäulen: schwere Hiebe zerlegen sie sofort, leichte brauchen drei */
+function saeulen(o) { if (o.nur) return; W.basalt.schlag(o.pos, o.r, o.rundum ? null : o.richtung ?? H.blick, o.winkel || 1, o.schwer || o.wucht); }
+W.basalt.beiBruch = (p, dir) => { FX.staub(p.setY(p.y + .8), 12, 2.4, 0x9a8168, .7); FX.truemmer(p, 16, 1.1, 0x4a4038, 7); FX.splitter(p, dir, 12, 1.2); FX.stoss(.6); ton('break'); };
+W.basalt.beiStoss = p => { FX.funken(p, 12, null, 5); FX.staub(p, 3, .9, 0x9a8168); ton('clash'); };
 function bruchwand(o) { const B = W.bruch; if (!B.zu || o.nur || S.lage !== 'spiel') return; const d = Math.hypot(o.pos.x - B.p.x, o.pos.z - B.p.z) - 3.4; if (d > o.r || B.t === S.zeit) return; B.t = S.zeit; const q = B.p.clone().setY(B.p.y + 1.6); q.x -= 3; if (!o.schwer) { FX.funken(q, 14, null, 5); FX.staub(q, 4, 1.2); if (!B.hohl) { B.hohl = true; hinweis('Dahinter klingt es hohl. Ein schwerer Hieb könnte reichen.', 4); } return; } B.kraft--; FX.stoss(.8); FX.truemmer(q, 18, 1.6, 0x6a5642, 7); FX.staub(q, 10, 2); ton('slam'); if (B.kraft > 0) return; W.brichAuf(); FX.truemmer(q, 60, 3, 0x6a5642, 10); FX.staub(q, 26, 3.6); ton('break'); S.funde.add('wand'); ort('Krails Versteck', 'Geheimer Ort entdeckt'); sichere(); }
 
 // ---------- Anzeigen ----------
@@ -141,7 +145,7 @@ H.beiLeerMun = () => hinweis('Leer. Nahkampftreffer füllen die Munition.', 1.4)
 function kisten() { H.fern.raeumen(); for (const w of WAFFEN) if (w.z != null && !H.waffen.includes(w.id)) { const x = mitte(w.z) + w.dx, p = V(x, 0, w.z); W.stoss(p, .8); p.y = hoehe(p.x, p.z); H.fern.lege(w, p); } }
 /** Truhen, Aufzeichnungen und Leuchtfeuer nach dem Spielstand aufbauen */
 let dinge = [];
-function aufbau() {
+function aufbau() { W.basalt.neu();
   BE.raeumen(); for (const d of dinge) scene.remove(d.g); dinge = []; kisten(); if (S.funde.has('wand') && W.bruch.zu) W.brichAuf();
   const nz = V(NADEL[0], 0, NADEL[1]); nz.y = hoehe(nz.x, nz.z); BE.truhe('nadel', nz, -.6, S.funde.has('nadel'), () => fundTruhe('nadel', 'irianstein', 'comet')); const kz = V(KAMMER.x1 + 2, 0, KAMMER.z); kz.y = hoehe(kz.x, kz.z); BE.truhe('kammer', kz, -Math.PI / 2, S.funde.has('kammer'), () => fundTruhe('kammer', 'sternkarte', 'feathers'));
   const papier = new THREE.MeshStandardMaterial({ color: 0xcdbb98, roughness: .95, side: THREE.DoubleSide, emissive: 0x6a5a3c, emissiveIntensity: .5 }), stahl = new THREE.MeshStandardMaterial({ color: 0x4a443e, roughness: .6, metalness: .7 }), glut = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a3a).multiplyScalar(2.4) });
@@ -350,7 +354,7 @@ function tick(dt, t) {
   FX.echt(dt, camera); G.echt(dt, FX.halt > 0); let d = dt; if (FX.halt > 0) { FX.halt -= dt; d = dt * .06; } else if (FX.lupe > 0) { FX.lupe -= dt; d = dt * .34; } const spielt = S.lage === 'spiel'; if (S.lage === 'tafel' || S.lage === 'fuehrung') d = H.tot ? dt : 0; if (S.lage === 'spiel' && !S.szene && !H.tot) { L.update(dt); touren(dt); } S.zeit += d;
   if (S.szene) { const Z = S.szene; Z.t += dt; if ((I.neu.sprung || I.neu.ok || I.neu.schlag) && Z.t > .5) Z.t = 99; if (Z.t >= Z.s[Z.i][0]) { Z.t = 0; if (++Z.i >= Z.s.length) { S.szene = null; body.classList.remove('kino', 'bosszeigt'); Z.ende?.(); } else Z.s[Z.i][5]?.(); } }
   const spielbar = spielt && !S.szene; if (spielbar) S.spielzeit += dt;
-  if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); }
+  if (d > 0) { H.update(FX.lupe > 0 && FX.halt <= 0 ? Math.min(dt, d * (H.zeit > 0 ? 2.8 : 1.9)) : d, spielbar ? I : NICHTS, S.yaw, spielbar); G.update(d, H.pos); if (spielbar) { regeln(dt); } beuteUpdate(d); FX.update(d); W.basalt.update(d); }
   H.fern.finde(t, spielbar); BE.update(d, t, spielbar && !H.tot); tiere.userData.zeit.value = t; I.neigung = S.pitch; schwert.update(t); kamera(dt, t); if (spielt) anzeigen(dt); I.fertig();
   fokus.copy(H.pos).lerp(camera.position, -.12); if (G.boss) fokus.lerp(G.boss.pos, .45); if (S.szene) fokus.copy(S.szene.s[S.szene.i][4]).setY(H.pos.y); const w = G.boss ? 46 : 30, c = sun.shadow.camera; if (c.right !== w) { c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); } sun.target.position.copy(fokus); sun.position.copy(fokus).add(SONNE); W.update(dt, t, fokus); lichter(fokus); fuell.position.copy(camera.position).add(FUELL); fuell.target.position.copy(H.pos);
 }
@@ -376,7 +380,7 @@ function beginne(m) {
 /** Im Ladebildschirm alles einmal zeichnen, was später auftaucht: sonst baut die Grafikkarte Shader mitten im Kampf und das Bild friert ein */
 function aufwaermen() {
   const p = H.pos.clone(); p.z -= 6; for (const typ of Object.keys(TYPEN)) G.legion(p.x, p.z, { typ }); for (const a of ['jack', 'verdict']) G.mech(a, p.x, p.z - 9, 1, 1);
-  const q = p.clone().setY(p.y + 1), r = V(1, .2, 0); FX.schnitt(q, r, 1); FX.welle(q, 3, .3); FX.welle(q, 3, .3, 0xffc080, true); FX.warnung(q, 3, .3); FX.funken(q, 5, null, 3); FX.asche(q, 5); FX.staub(q, 3, 1); FX.truemmer(q, 3); FX.licht(q); FX.tusche(q, r, 1); FX.krater(q, 1); FX.aura(q, 1, .05); FX.geist(H.F);
+  const q = p.clone().setY(p.y + 1), r = V(1, .2, 0); FX.schnitt(q, r, 1); FX.welle(q, 3, .3); FX.welle(q, 3, .3, 0xffc080, true); FX.warnung(q, 3, .3); FX.funken(q, 5, null, 3); FX.asche(q, 5); FX.staub(q, 3, 1); FX.truemmer(q, 3); FX.licht(q); FX.stern(q, 1, r); FX.splitter(q, r, 4); FX.tusche(q, r, 1); FX.krater(q, 1); FX.aura(q, 1, .05); FX.geist(H.F);
   const alt = [], an = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { if (o.frustumCulled) { o.frustumCulled = false; alt.push(o); } } if ((o.isMesh || o.isPoints || o.isLine || o.isGroup) && !o.visible) { o.visible = true; an.push(o); } });
   camera.position.copy(H.pos).add(V(0, 2, 4)); camera.lookAt(p); sun.target.position.copy(p); sun.position.copy(p).add(SONNE); fuell.position.copy(camera.position).add(V(3, 5, 0)); fuell.target.position.copy(p); lichter(p); fx.render(0);
   for (const x of renderer.info.programs) x.usedTimes++;   // Shader behalten, auch wenn der letzte Effekt damit verschwindet

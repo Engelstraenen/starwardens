@@ -142,3 +142,14 @@ export function khepriBoden({ schlank = false, ...o } = {}) {
        diffuseColor.rgb=col;roughnessFactor=ru;normal=normalize((viewMatrix*vec4(normalize(gn+rl),0.)).xyz);}`);
   });
 }
+
+/** Basaltsäulen: glatte, dunkle Flächen mit gemalten Rost- und Kalkfahnen. Lage auf dem Stein, damit fliegende Brocken nicht flimmern */
+export function basaltStoff() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .78, metalness: 0 });
+  return chain(m, 'basalt', sh => { sh.uniforms.sBerg = BERG; sh.uniforms.sNoise = { value: noiseTex() };
+    sh.vertexShader = VARY + 'varying vec3 bL;varying float bH;\n' + sh.vertexShader.replace('#include <project_vertex>', VMAIN(false) + '\n#ifdef USE_INSTANCING_COLOR\nsP-=instanceColor*31.;\n#endif\nbH=length(instanceMatrix[1].xyz);bL=vec3(atan(position.z,position.x)*.95,position.y*bH,instanceColor.r*37.);');
+    sh.fragmentShader = FERN + 'uniform sampler2D sNoise;varying vec3 bL;varying float bH;\n' + VARY + fernschatten(sh.fragmentShader).replace('#include <color_fragment>', `
+      {vec2 q=vec2(bL.x+bL.z,bL.y);float a=texture2D(sNoise,vec2(q.x*.21,q.y*.018)+bL.z).r,b=texture2D(sNoise,vec2(q.x*1.3,q.y*.09)).r,c=texture2D(sNoise,q*vec2(.5,.33)).r,k=fract(bL.z*1.7);
+       vec3 s=mix(vec3(.040,.040,.041),vec3(.098,.092,.085),b*.5+k*.5);s=mix(s,vec3(.17,.085,.045),smoothstep(.60,.74,a*.6+c*.4)*.38);s=mix(s,vec3(.26,.235,.20),smoothstep(.70,.80,c*.6+b*.4)*.35);s*=.72+.36*smoothstep(0.,.8,bL.y/bH);diffuseColor.rgb=s;}`);
+  });
+}
