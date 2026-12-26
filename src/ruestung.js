@@ -49,7 +49,7 @@ export function ruestStoff(name, blitz, ton, wehen, silber, gross = 1, feder = f
          rNei=(texture2D(sTN,rUv*9.).rg-.5)*1.2;float sa=smoothstep(.5,.95,1.-(vRu.y-.5)/.62)*.7+smoothstep(.45,.8,g)*.35;c*=.72+f*.5;c=mix(c,vec3(.20,.145,.10),clamp(sa*.55,0.,.75));c*=.4+.6*rAo;
        }else if(art<3.5&&vPl.z>.0095){   // Haarkarten: quer in Strähnen aufgefasert, Spitzen laufen einzeln aus
          float q=(vPl.z-.01)/.9*2.-1.,u=vPl.w,h1=texture2D(sNoise,vec2(rUv.x*24.,rUv.y*.35)).r,h2=texture2D(sNoise,vec2(rUv.x*62.+.3,rUv.y*.5)).r,h3=texture2D(sNoise,vec2(rUv.x*150.+.7,rUv.y*.9)).r,h=h1*.30+h2*.42+h3*.28,px=length(fwidth(rUv.x))*30.;
-         float rand=max(smoothstep(.45,1.,abs(q))*.62,smoothstep(.40,1.,u)*1.04);if(smoothstep(.36,.64,h)<rand)discard;
+         float rand=max(max(smoothstep(.30,1.,abs(q))*.66,smoothstep(.40,1.,u)*1.04),smoothstep(.12,.75,u)*.40*smoothstep(1.6,.5,px));if(mix(.5,smoothstep(.36,.64,h),smoothstep(1.7,.5,px))<rand*mix(.72,1.,smoothstep(1.7,.5,px)))discard;
          c*=.42+smoothstep(.36,.64,h)*.86;c=mix(c,vec3(.80,.86,.95)*(dot(c,vec3(.3,.59,.11))*1.5+.02),uSilber);rNei=vec2((h-.5)*1.2,0.)*smoothstep(1.4,.3,px);rHaar=.6+h*.8;c*=.30+.70*rAo;
        }else if(art<3.5){   // Fell
          float h=texture2D(sNoise,vec2(rUv.x*(pla?13.:9.)+g*.2,rUv.y*.9)).r;c*=(.38+h*1.15)*1.75;if(vRu.y>1.7){float l=dot(c,vec3(.3,.59,.11));c=mix(c,vec3(.80,.86,.95)*(l*3.4+.02),uSilber);}rNei=vec2((h-.5)*1.6,0.);c*=.4+.6*rAo;
@@ -60,7 +60,10 @@ export function ruestStoff(name, blitz, ton, wehen, silber, gross = 1, feder = f
          float l=length(vPl.xy),w=atan(vPl.y,vPl.x);float st=texture2D(sNoise,vec2(w*.9,l*.35)).r;c=mix(vec3(.36,.16,.02),vec3(.70,.42,.09),smoothstep(.55,.25,l)*.8+st*.35)*(.55+st*.9);
          c*=smoothstep(.70,.56,l);c=mix(c,vec3(.10,.07,.05),smoothstep(.66,.74,l)*.8);c*=smoothstep(.20,.255,length(vPl.xy*vec2(1.25,1.)));if(vPl.z<.5)c=vec3(.03);rAuge=c*smoothstep(.72,.55,l);rRau=.07;rMet=0.;
        }else if(art>6.5){   // kurzes Fell in Wuchsrichtung
-         float h=texture2D(sNoise,vec2(vRu.x*11.+vRu.z*7.,vRu.y*2.3)).r,h2=texture2D(sNoise,vec2(vRu.x*37.+vRu.z*23.,vRu.y*8.)).r,fh=h*.4+h2*.6;c*=.70+smoothstep(.2,.8,fh)*.58;c*=.86+g*.28;c=mix(c,vec3(.80,.86,.95)*(dot(c,vec3(.3,.59,.11))*1.2+.02),uSilber*.55);c*=.34+.66*rAo;
+         bool gs=dot(vPl.xy,vPl.xy)>1e-6;vec2 fu=gs?vPl.xy:vec2(vRu.x*1.6+vRu.z,vRu.y*2.);   // Wuchsrichtung: strahlt von der Nase nach hinten
+         float h=texture2D(sNoise,fu*vec2(9.,1.1)).r,h2=texture2D(sNoise,fu*vec2(31.,3.3)).r,fh=h*.35+h2*.65;c*=.80+smoothstep(.2,.8,fh)*.40;
+         if(vPl.w>.01){vec2 z=fu*vec2(330.,130.);z.x+=(texture2D(sNoise,fu*vec2(5.,7.)).r-.5)*5.;z.y+=mod(floor(z.x),2.)*.5;vec2 i=floor(z),r=fract(z)-.5;float ha=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453),px=max(fwidth(z.x),fwidth(z.y)),fein=smoothstep(1.5,.6,px),H=.45+.55*ha;r-=(vec2(ha,fract(ha*17.3))-.5)*.4;
+           if(mix(vPl.w>.5?1.:0.,step(H,vPl.w)+step(.50*(1.-vPl.w/H*.75),length(r*vec2(1.,.8))),fein)>.5)discard;c*=.86+.30*fract(ha*7.7);rNei=r*vec2(1.1,.3)*fein;}c*=.86+g*.28;c=mix(c,vec3(.80,.86,.95)*(dot(c,vec3(.3,.59,.11))*1.2+.02),uSilber*.55);c*=.34+.66*rAo;
        }
        else {c*=.8+g*.4;rRau+=smoothstep(.55,.8,f)*.10+smoothstep(.6,.85,s)*.12;}
        // Staub der Wüste auf Schienbeinen und allem, was nach oben zeigt
@@ -88,7 +91,7 @@ export function ruestStoff(name, blitz, ton, wehen, silber, gross = 1, feder = f
       {float kl=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);reflectedLight.indirectDiffuse+=vec3(.46,.53,.64)*kl*(.07+diffuseColor.rgb*.8)*(rArt>1.5&&rArt<3.5?2.2:1.);
       #if NUM_DIR_LIGHTS>0
       if(rHaar>0.){vec3 hH=normalize(directionalLights[0].direction+normalize(vViewPosition));float sn=saturate(dot(normal,hH)+(rHaar-1.)*.16),li=saturate(dot(normal,directionalLights[0].direction)*.6+.4);   // Glanzband quer über die Strähnen, Gegenlicht scheint durch
-        reflectedLight.directSpecular+=directionalLights[0].color*li*rHaar*(pow(sn,46.)*vec3(.06,.054,.044)+pow(sn,12.)*diffuseColor.rgb*.09)*smoothstep(.1,.7,rAo);reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*pow(saturate(dot(-normalize(vViewPosition),directionalLights[0].direction)),4.)*.22*rAo;}
+        reflectedLight.directSpecular+=directionalLights[0].color*li*rHaar*(pow(sn,46.)*vec3(.06,.054,.044)+pow(sn,12.)*diffuseColor.rgb*.09)*smoothstep(.1,.7,rAo);reflectedLight.directDiffuse=min(reflectedLight.directDiffuse,vec3(.62));reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*pow(saturate(dot(-normalize(vViewPosition),directionalLights[0].direction)),4.)*.22*rAo;}
       #endif
       }`)
       .replace('#include <opaque_fragment>', BLITZ);

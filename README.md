@@ -1,6 +1,6 @@
 # STARWARDENS: Khepri
 
-3rd-Person-Action-RPG im Browser (three.js). Published by PROJEKT EP.
+3rd-Person-Action-RPG im Browser (three.js). Published by PROJEKT EX.
 
 Spielen: https://engelstraenen.github.io/starwardens/
 

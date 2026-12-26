@@ -15,6 +15,7 @@ export const TYPEN = {
   trommel: { name: 'Taktgeber', hp: 180, gr: 1.06, sp: 3.6, ton: 0xa89c90 },
   eintreiber: { name: 'DER EINTREIBER', hp: 3300, gr: 1.5, sp: 3.9, zaeh: 7.5, zw: true, ton: 0xb48a70 },
   kettenwart: { name: 'DER KETTENWÄRTER', hp: 4300, gr: 1.46, sp: 3.7, zaeh: 7.5, zw: true, ton: 0x8f8a86 },
+  waechter: { name: 'DER ERSTE WÄCHTER', hp: 6400, gr: 1.4, sp: 4.8, zaeh: 8.5, zw: true, ton: 0xc4bfb4 },
 };
 /** Benannte Gegner. eig: rasend, gepanzert, sprengend, sog, zwilling. beute = Kennung aus beute.js */
 export const UNIKATE = {
@@ -46,6 +47,11 @@ export const SCHLAEGE = {
   peitsche: { moves: ['halbmond', 'halbmond2'], zeiten: [.75, 1.4], dauer: 2.1, s: 21, lauf: 4, r: 3.4 },
   zug: { moves: ['wurf'], zeiten: [.95], dauer: 1.6, s: 12, lauf: 0, zug: 17 },
   kettenkreis: { moves: ['wirbel', 'wirbel', 'wirbel'], zeiten: [1.1, 1.7, 2.3], dauer: 3, s: 19, lauf: 3.2, anlauf: .5, rot: true, kreis: 5.6, folgt: true, dreht: true },
+  // Der erste Wächter
+  wfolge: { moves: ['slash1', 'slash2', 'kreuz1', 'halbmond'], zeiten: [.7, 1.12, 1.6, 2.3], dauer: 2.9, s: 21, lauf: 6.5, r: 2.5 },
+  wstich: { moves: ['knauf', 'halbmond2'], zeiten: [.95, 1.55], dauer: 2.2, s: 26, lauf: 15, anlauf: .4, r: 2.4 },
+  wsturz: { moves: ['ueberkopf'], zeiten: [1.05], dauer: 1.7, s: 35, sprung: true, kreis: 4.8, rot: true },
+  wkreis: { moves: ['wirbel', 'wirbel'], zeiten: [1, 1.6], dauer: 2.3, s: 27, lauf: 5, anlauf: .5, rot: true, kreis: 4.6, folgt: true, dreht: true },
 };
 /** Welcher Angriff passt zu Typ, Abstand und Phase? */
 export function waehle(g, d) {
@@ -54,10 +60,11 @@ export function waehle(g, d) {
   if (t === 'klinge') return d > 3.2 ? 'satz' : 'klingen'; if (t === 'spreng') return 'zuend'; if (t === 'trommel') return d < 3 && w < .6 ? 'hieb' : 'trommeln';
   if (t === 'eintreiber') { if (d > 9) return w < .6 ? 'ansturm' : 'erdschlag'; return w < .5 ? 'hack' : w < (g.p2 ? .8 : .74) ? 'erdschlag' : 'ansturm'; }
   if (t === 'kettenwart') { if (d > 7) return 'zug'; return w < .5 ? 'peitsche' : w < .82 ? 'kettenkreis' : 'zug'; }
+  if (t === 'waechter') { if (d > 7) return w < .55 ? 'wsturz' : 'wstich'; return w < .46 ? 'wfolge' : w < .66 ? 'wstich' : w < (g.p2 ? .84 : .9) ? 'wkreis' : 'wsturz'; }
   return d > 3 ? 'rammen' : w < .3 ? 'doppel' : 'hieb';
 }
 /** Ab welchem Abstand darf angegriffen werden? */
-export const reichweite = { normal: 2.6, schwer: 2.8, schild: 3, klinge: 7.5, spreng: 3, trommel: 24, eintreiber: 17, kettenwart: 15 };
+export const reichweite = { normal: 2.6, schwer: 2.8, schild: 3, klinge: 7.5, spreng: 3, trommel: 24, eintreiber: 17, kettenwart: 15, waechter: 14 };
 
 // Schildhaltung: linke Hand nach vorn, rechte Faust an der Hüfte
 MOVES.deckung = { dur: 1, hit: 9, l: [16, -6, .7], k: [[0, { h: [-50, -34, .5], b: [-20, 20], tw: -8, ln: 8 }], [1, { h: [-50, -34, .5], b: [-20, 20], tw: -8, ln: 8 }]] };
@@ -87,6 +94,11 @@ const BAU = {
   kettenwart(F, m) { const h = new THREE.Group(); teil(h, Z(.03, .3, 10), m.haut, 0, 0, 0, 0, 0, H2); for (let i = 0; i < 9; i++) { const o = teil(h, new THREE.TorusGeometry(.06, .019, 6, 12), m.blank, .2 + i * .1, 0, 0, i % 2 ? H2 : 0, 0, 0); o.scale.set(1.3, 1, 1); } teil(h, new THREE.TorusGeometry(.13, .032, 8, 20, 4.3), m.eisen, 1.2, .02, 0, 0, 0, 2.2); teil(h, new THREE.ConeGeometry(.045, .16, 6), m.blank, 1.15, .16, 0, 0, 0, .9); const l = [F.halte('handR', h)];
     const c = an(F, 'spine003'); for (const s of [-1, 1]) { teil(c, Z(.21, .16, 22), m.rost, s * .17, .02, -.33, 0, 0, H2); for (const q of [-.09, .09]) teil(c, Z(.26, .025, 22), m.eisen, s * .17 + q, .02, -.33, 0, 0, H2); } for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; const o = teil(c, new THREE.TorusGeometry(.05, .016, 6, 12), m.blank, Math.sin(a) * .23, -.06 + Math.sin(a) * .17, .02 + Math.cos(a) * .2, i % 2 ? H2 : 0, a, .7); o.scale.set(1.3, 1, 1); } l.push(c);
     const k = an(F, 'head'); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; teil(k, Z(.009, .3, 6), m.eisen, Math.sin(a) * .16, .12, .03 + Math.cos(a) * .16); } for (const y of [-.02, .27]) teil(k, new THREE.TorusGeometry(.16, .014, 6, 24), m.eisen, 0, y, .03, H2); l.push(k); const g = an(F, 'hips'); for (const x of [-.2, -.1, .1, .2]) kette(g, m.blank, 7, x, -.02, .13); l.push(g); return l; },
+  /** Der erste Wächter: Großschwert, Stahlschwingen, Sternkranz. Ein Automat der alten Sternenwacht */
+  waechter(F, m) { const h = new THREE.Group(), f = new THREE.Shape(); f.moveTo(0, -.1); f.lineTo(1.42, -.075); f.lineTo(1.66, 0); f.lineTo(1.42, .075); f.lineTo(0, .1); f.closePath(); const kl = new THREE.ExtrudeGeometry(f, { depth: .014, bevelEnabled: true, bevelSize: .018, bevelThickness: .016, bevelSegments: 1 }); teil(h, kl, m.blank, .24, 0, -.007); teil(h, B(1.2, .035, .05), m.dunkel, .9, 0, 0); teil(h, Z(.024, .5, 10), m.haut, -.02, 0, 0, 0, 0, H2); teil(h, B(.07, .42, .08), m.eisen, .24, 0, 0); for (const s of [-1, 1]) teil(h, new THREE.ConeGeometry(.04, .14, 6), m.blank, .27, s * .26, 0, 0, 0, s > 0 ? 0 : Math.PI); teil(h, new THREE.OctahedronGeometry(.06), m.blank, -.3, 0, 0); const l = [F.halte('handR', h)];
+    const c = an(F, 'spine003'); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const g = new THREE.Shape(), L = .95 - i * .1; g.moveTo(0, -.05); g.lineTo(L * .8, -.06); g.lineTo(L, .02); g.lineTo(L * .7, .06); g.lineTo(0, .05); g.closePath(); const o = teil(c, new THREE.ExtrudeGeometry(g, { depth: .01, bevelEnabled: true, bevelSize: .007, bevelThickness: .006, bevelSegments: 1 }), i % 3 === 2 ? m.rost : m.blank, s * .1, .14 - i * .055, -.22 - i * .012, 0, s > 0 ? .5 : Math.PI - .5, 0); o.rotation.z = 1.0 - i * .24; } teil(c, new THREE.TorusGeometry(.13, .022, 6, 28), m.blank, 0, -.05, .2, -.1); for (let i = 0; i < 4; i++) teil(c, B(.03, i % 2 ? .2 : .32, .02), m.blank, 0, -.05, .215, -.1, 0, i * Math.PI / 4); l.push(c);
+    for (const k of ['L', 'R']) { const e = an(F, 'upper_arm' + k), s = k === 'L' ? 1 : -1; for (let i = 0; i < 4; i++) teil(e, new THREE.SphereGeometry(.18 - i * .017, 18, 8, 0, 6.3, 0, 1.2), i % 2 ? m.rost : m.eisen, s * .03, .05 - i * .075, 0, 0, 0, -s * .5).scale.set(1, .7, 1.1); l.push(e); }
+    const k = an(F, 'head'); teil(k, new THREE.TorusGeometry(.2, .012, 6, 34), m.blank, 0, .16, -.08); for (let i = 0; i < 9; i++) { const a = -.2 + i * .44; teil(k, new THREE.ConeGeometry(.016, i % 2 ? .12 : .2, 5), m.blank, Math.cos(a) * .25, .16 + Math.sin(a) * .25, -.08, 0, 0, a - H2); } l.push(k); const g = an(F, 'hips'); for (const [x, y] of [[0, .56], [-.17, .42], [.17, .42]]) teil(g, B(.15, y, .02), x ? m.tuch : m.haut, x, -y / 2 - .04, .16, -.05); l.push(g); return l; },
   /** Abzeichen aller Unikate: gebrochenes Banner und Hörner aus Schrott */
   unik(F, m) { const k = an(F, 'head'); for (const s of [-1, 1]) { teil(k, new THREE.ConeGeometry(.035, .3, 6), m.blank, s * .13, .27, .02, -.2, 0, -s * .55); teil(k, new THREE.ConeGeometry(.024, .18, 6), m.blank, s * .1, .2, .1, .5, 0, -s * .7); } const r = an(F, 'spine003'); teil(r, Z(.02, 1.5, 8), m.eisen, .02, .5, -.24, -.08); teil(r, B(.6, .03, .03), m.rost, .02, 1.16, -.3); const f = new THREE.PlaneGeometry(.54, .7, 10, 10), p = f.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 9 + p.getY(i) * 3) * .03); f.computeVertexNormals(); const t = teil(r, f, m.tuch, .02, .8, -.3); t.material = m.tuch.clone(); t.material.side = THREE.DoubleSide; return [k, r]; },
 };

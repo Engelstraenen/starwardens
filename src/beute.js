@@ -11,14 +11,17 @@ export const ITEMS = [
   I('windschneide', 'klinge', 1, 'Windschneide', '40 Prozent mehr Schaden aus der Luft', { luft: .4 }, 'Der rechte Zwilling schlief nie.'),
   I('hammerkopf', 'klinge', 2, 'Hammer des Eintreibers', 'Lädt 40 Prozent schneller, Ladehiebe lösen eine Druckwelle aus', { laden: .4 }, 'Jede Schuld hat ein Gewicht.'),
   I('irianstein', 'klinge', 2, 'Irians Wetzstein', 'Jeder vierte Hieb schlägt neun Meter weit', { schaden: .05 }, 'Er hat ihn hiergelassen, damit du suchst.'),
+  I('waechterklinge', 'klinge', 2, 'Klinge des ersten Wächters', '20 Prozent mehr Schaden, 10 Prozent mehr kritische Treffer', { schaden: .2, krit: .1 }, 'Sie hat auf einen Löwen gewartet.'),
   I('staubmantel', 'ruestung', 1, 'Staubmantel', '30 mehr Leben', { hp: 30 }, 'Riecht nach Wasser und Eisen.'),
   I('fluegelnieten', 'ruestung', 1, 'Flügelnieten', 'Der rechte Flügel hält doppelt so lang', { fluegel: 1 }, 'Khepris Schmiede haben sie für dich aufgehoben.'),
   I('waechterplatte', 'ruestung', 1, 'Platte des Postens', '20 Prozent weniger Schaden', { schutz: .2 }, 'Sie hat zwölf Jahre lang nichts gesagt.'),
   I('kettenhemd', 'ruestung', 2, 'Hemd des Kettenwärters', 'Wer dich trifft, wird zurückgeschleudert', { schutz: .1 }, 'Zweihundertzwölf Glieder. Eines für jeden Gefangenen.'),
+  I('sternpanzer', 'ruestung', 2, 'Panzer der Sternenwacht', '60 mehr Leben, 15 Prozent weniger Schaden', { hp: 60, schutz: .15 }, 'Krail hat ihn weggeschlossen, statt ihn zu verkaufen.'),
   I('loewenzahn', 'amulett', 1, 'Löwenzahn', '10 Prozent mehr kritische Treffer', { krit: .1 }, 'Kein echter. Trotzdem mutig.'),
   I('wassermuenze', 'amulett', 1, 'Wassermünze', 'Heilung wirkt um 75 Prozent stärker', { heil: .75 }, 'Gut für einen Krug, solange Krail nicht zählt.'),
   I('trommelfell', 'amulett', 1, 'Zwillingssiegel', 'Nach einer Vollstreckung sechs Sekunden 30 Prozent mehr Schaden', {}, 'Links hielt, rechts schnitt.'),
   I('taktgeber', 'amulett', 1, 'Herz des Taktgebers', 'Paraden füllen Munition und verkürzen Kampfkünste um zwei Sekunden', {}, 'Es schlägt noch.'),
+  I('schwingenfibel', 'amulett', 2, 'Schwingenfibel', '50 Prozent mehr Schaden aus der Luft, der rechte Flügel hält doppelt so lang', { luft: .5, fluegel: 1 }, 'Die Wasserhändler zahlen damit für ihr Schweigen.'),
   I('sternkarte', 'amulett', 2, 'Karte des Sternennetzes', 'Ehre und Wut füllen sich 40 Prozent schneller', {}, 'Ein Tor ist mit Tinte umkreist. Daneben steht dein Name.'),
 ];
 export const item = id => ITEMS.find(i => i.id === id);

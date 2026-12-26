@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { ruestStoff, BLITZ } from './ruestung.js';
+import { baueGelenke } from './gelenke.js';
 
 let GLTF = null; const DATEN = {};
 function glb(json, bin) {
@@ -84,10 +85,10 @@ export function baueFigur(name, o = {}) {
   // Trefferblitz: für zwei, drei Bilder harte Silhouette, Lichtseite gleißend weiß, Schattenseite schwarz
   if (stoff !== ruest) { stoff.onBeforeCompile = sh => { sh.uniforms.uBlitz = blitz; sh.fragmentShader = 'uniform float uBlitz;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 {float al=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),1e-4),an=.36*pow(al,.72)/(.24+pow(al,.72))*1.28;diffuseColor.rgb*=mix(1.12,an/al,.38);}`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(1.4));{float kl=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);reflectedLight.indirectDiffuse+=vec3(.42,.50,.62)*kl*(.07+diffuseColor.rgb*.55);}').replace('#include <opaque_fragment>', BLITZ); }; stoff.customProgramCacheKey = () => 'figur-' + name; }
-  root.updateMatrixWorld(true); const haut = new THREE.Skeleton(kn.map(n => G[n])), zieh = (g, m, wirft, faengt = true) => { const x = new THREE.SkinnedMesh(g, m); x.castShadow = wirft; x.receiveShadow = faengt; x.frustumCulled = false; root.add(x); root.updateMatrixWorld(true); x.bind(haut, x.matrixWorld); return x; };
+  root.updateMatrixWorld(true); const ZG = K.zusatz ? baueGelenke(K, G, pos, root) : null; root.updateMatrixWorld(true); const haut = new THREE.Skeleton([...kn.map(n => G[n]), ...(ZG ? ZG.liste.map(z => z.o) : [])]), zieh = (g, m, wirft, faengt = true) => { const x = new THREE.SkinnedMesh(g, m); x.castShadow = wirft; x.receiveShadow = faengt; x.frustumCulled = false; root.add(x); root.updateMatrixWorld(true); x.bind(haut, x.matrixWorld); return x; };
   const netz = zieh(D.g, ruest || stoff, !D.fern), fernNetz = D.fern ? zieh(D.fern, NURSCHATTEN, true) : null;
   const mass = pos.hips.y / rp.hips.y, gw = {}; for (const n in G) gw[n] = new THREE.Quaternion();
-  const F = { blitz, ton, wehen, silber, ruest, fern: fernNetz, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, nr: 0, weich: .2, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
+  const F = { blitz, ton, wehen, silber, ruest, fern: fernNetz, gelenke: ZG, name, root, rig, mixer, netz, stoff, G, hoehe: K.hoehe, mass, akt: null, nr: 0, weich: .2, tempo: 1, B: { head: RB.head, neck: RB.neck, hips: RB.hips, chest: RB.spine003, handR: RB.handR, handL: RB.handL, uarmR: RB.upper_armR, farmR: RB.forearmR, uarmL: RB.upper_armL, farmL: RB.forearmL, thighL: RB.thighL, thighR: RB.thighR } };
   /** Weit weg reicht das grobe Netz, nah wirft es nur den Schatten */
   let weit = false; F.weit = w => { if (!fernNetz || w === weit) return; weit = w; netz.visible = !w; fernNetz.material = w ? ruest : NURSCHATTEN; };
   const clips = {};
@@ -124,7 +125,8 @@ export function baueFigur(name, o = {}) {
     const zx = Math.max(-.3, Math.min(.3, az * .006 + lz * .004)) * neig, zz = Math.max(-.26, Math.min(.26, -L.yv * Math.min(6, Math.hypot(vx, vz)) * .0052 - ax * .004)) * neig;
     for (let i = 0; i < n; i++) { L.nvx += ((zx - L.nx) * 90 - L.nvx * 15) * h; L.nx += L.nvx * h; L.nvz += ((zz - L.nz) * 90 - L.nvz * 15) * h; L.nz += L.nvz * h; } halter.rotation.x = L.nx * .45; halter.rotation.z = L.nz * .7;
     L.k += (Math.max(-.5, Math.min(.5, d * .9 + L.yv * .035)) - L.k) * (1 - Math.exp(-dt * 12)); const drauf = (b, a, x) => { if (G[b]) G[b].quaternion.premultiply(q1.setFromAxisAngle(v1.set(0, 1, 0), a)).premultiply(q1.setFromAxisAngle(v1.set(1, 0, 0), x)); }; drauf('spine002', L.k * .22 * neig, L.nx * .35); drauf('spine003', L.k * .22 * neig, L.nx * .3); drauf('neck', L.k * .3 * neig, -L.nx * .35); drauf('head', L.k * .3 * neig, -L.nx * .3);
-    v1.set(-lx * .05 - L.yv * .03, Math.abs(lz) * .012, -lz * .052).clampLength(0, .42); for (let i = 0; i < n; i++) { kw.copy(v1).sub(L.w).multiplyScalar(110).addScaledVector(L.wv, -9.5); L.wv.addScaledVector(kw, h); L.w.addScaledVector(L.wv, h); } L.t += dt; wehen.value.set(L.w.x, L.w.y, L.w.z, L.t % 600);
+    v1.set(-lx * .05 - L.yv * .03, Math.abs(lz) * .012, -lz * .052).clampLength(0, .42); for (let i = 0; i < n; i++) { kw.copy(v1).sub(L.w).multiplyScalar(110).addScaledVector(L.wv, -9.5); L.wv.addScaledVector(kw, h); L.w.addScaledVector(L.wv, h); } L.t += dt; const wk = ZG ? .3 : 1; wehen.value.set(L.w.x * wk, L.w.y * wk, L.w.z * wk, L.t % 600);
+    if (ZG && !weit) { root.updateMatrixWorld(true); ZG.update(dt, Math.hypot(vx, vz) > .4); }
   };
   // Der Mixer schreibt einen Knochen nur, wenn sich sein Wert ändert. Zusatzbewegungen (aufrichten, zielen) würden sich sonst Bild für Bild aufaddieren
   const rein = []; rig.traverse(b => { if (b.isBone) rein.push([b, b.quaternion.clone(), b.position.clone()]); });

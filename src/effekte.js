@@ -53,8 +53,8 @@ export function effekte(scene) {
       vertexShader: 'uniform vec3 a;uniform float l,b;varying vec2 p;void main(){p=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);vec3 d=(viewMatrix*vec4(a,0.)).xyz,n=normalize(cross(d,normalize(-c.xyz))+vec3(0.,1e-4,0.));c.xyz+=d*p.x*l*.5+n*p.y*b*6.;gl_Position=projectionMatrix*c;}',
       fragmentShader: `uniform sampler2D tN;uniform float t,s,k;uniform vec3 c;varying vec2 p;void main(){
         float x=abs(p.x),n=texture2D(tN,vec2(p.x*.9+s,s*3.+p.y*.05)).r,n2=texture2D(tN,vec2(p.x*2.3+s,p.y*.35+s)).r,auf=smoothstep(0.,.06,t+.02);
-        float spitz=pow(max(0.,1.-x*x),.55),y=abs(p.y)*6.,riss=smoothstep(.1,.24,t),luecke=smoothstep(riss*1.25-.22,riss*1.25,x+(n-.5)*.35),weiss=1.-smoothstep(.14,.27,t);
-        float kern=smoothstep(spitz,spitz*.45,y)*luecke,hof=exp(-y*1.15/max(spitz,.05))*.34*luecke;
+        float spitz=max(pow(max(1e-4,1.-x*x),.55),.004),y=abs(p.y)*6.,riss=smoothstep(.1,.24,t),luecke=smoothstep(riss*1.25-.22,riss*1.25,x+(n-.5)*.35),weiss=1.-smoothstep(.14,.27,t);
+        float kern=(1.-smoothstep(spitz*.45,spitz,y))*luecke,hof=exp(-y*1.15/max(spitz,.05))*.34*luecke;
         float glut=smoothstep(.12,.24,t)*(1.-smoothstep(.3,.72,t)),fetz=smoothstep(1.,.86,x)*smoothstep(spitz*1.35+.02,.1,y+(n2-.5)*2.2)*smoothstep(t*1.15-.1,t*1.15+.12,n2+.12);
         vec3 r=(c*1.5*kern+c*hof*.35)*weiss*auf;float ga=fetz*glut;r+=(mix(vec3(.03,.014,.012),vec3(1.9,.3,.07),smoothstep(.56,.8,n2+n*.2-.08)))*ga;
         gl_FragColor=vec4(r*k,clamp(kern*weiss*auf+ga*.75,0.,1.)*k);}` })); m.frustumCulled = false; m.renderOrder = 9; m.visible = false; scene.add(m); return m; }); let si = 0;
@@ -66,7 +66,7 @@ export function effekte(scene) {
     vertexShader: 'uniform float g;varying vec2 p;void main(){p=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=p*g;gl_Position=projectionMatrix*c;}',
     fragmentShader: `uniform float t,s,k,w;uniform vec3 c;varying vec2 p;float h(float x){return fract(sin(x*127.1+s*311.7)*43758.5);}
       void main(){float r=length(p),auf=1.-pow(1.-min(t/.07,1.),3.),ab=1.-smoothstep(.10,.40,t),st=0.;
-        for(int i=0;i<16;i++){float f=float(i),lg=i<7?1.:.45,a=f*2.39996+h(f)*.8+w;vec2 d=vec2(cos(a),sin(a));float x=dot(p,d),L=(.42+.56*h(f+9.))*lg*auf,q=x/L,y=abs(p.x*d.y-p.y*d.x),b=(.0035+.013*(1.-q))*(1.-t*1.8);st+=step(0.,x)*step(q,1.)*smoothstep(b,b*.25,y)*(1.-q*.55);}
+        for(int i=0;i<16;i++){float f=float(i),lg=i<7?1.:.45,a=f*2.39996+h(f)*.8+w;vec2 d=vec2(cos(a),sin(a));float x=dot(p,d),L=max((.42+.56*h(f+9.))*lg*auf,.004),q=x/L,y=abs(p.x*d.y-p.y*d.x),b=max((.0035+.013*(1.-q))*(1.-t*1.8),1e-4);if(x>=0.&&q<=1.)st+=(1.-smoothstep(b*.25,b,y))*(1.-q*.55);}
         float kern=exp(-r*r*mix(70.,190.,min(t*3.,1.))),hof=exp(-r*3.6)*smoothstep(1.,.55,r),R=.30+.42*(1.-pow(1.-min(t/.36,1.),2.)),ring=smoothstep(.011,.002,abs(r-R))*.75+smoothstep(.10,0.,R-r)*step(r,R)*.13;
         vec3 o=vec3(1.)*(kern*1.1+min(st,1.3)*.95)*ab+c*(hof*.24*ab+ring*(1.-smoothstep(.12,.40,t))*1.2);float A=clamp(kern*ab+min(st,1.)*.6*ab,0.,1.);gl_FragColor=vec4(o*k,A*k);}` })); m.frustumCulled = false; m.renderOrder = 10; m.visible = false; scene.add(m); return m; }); let zi = 0;
   FX.stern = (pos, gr = 1, dir = null, farbe = null) => { const m = sterne[zi = (zi + 1) % sterne.length], U = m.material.uniforms; m.position.copy(pos); U.g.value = gr * (ruhig ? .6 : 1); U.t.value = 0; U.s.value = Math.random(); U.w.value = R(0, 6.28); U.k.value = ruhig ? .35 : 1; U.c.value.set(farbe ?? 0xffd2a0); m.visible = true; v.copy(pos); if (dir) v.addScaledVector(dir, -1.3); v.y += 1.5; FX.licht(v, farbe ?? 0xffc080, 2.2 * Math.min(gr, 1.5), .28); };

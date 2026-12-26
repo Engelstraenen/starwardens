@@ -83,12 +83,12 @@ export const PASSIV = [
 export const ALLE = [...KUNST, ...PASSIV];
 // Fernkampfwaffen: gefunden, nicht gekauft. kosten = Munition je Schuss (100 = voll), takt = Sekunden zwischen Schüssen
 export const WAFFEN = [
-  { id: 'nieten', name: 'Nietenwerfer', kurz: 'Nieten', text: 'Schnellfeuer aus der Werft', kosten: 4, takt: .13, auto: true, s: 13, v: 46, streu: .025, leicht: true, bruch: 4, z: -31, dx: 5 },
-  { id: 'klingen', name: 'Wurfklingen', kurz: 'Klingen', text: 'Fünf Klingen im Fächer', kosten: 15, takt: .5, zahl: 5, faecher: .42, s: 24, v: 34, bruch: 10, z: -68, dx: -8 },
+  { id: 'nieten', name: 'Nietenwerfer', kurz: 'Nieten', text: 'Schnellfeuer aus der Werft', kosten: 4, takt: .13, auto: true, s: 13, v: 46, streu: .025, leicht: true, bruch: 4, z: -68, dx: -8 },
+  { id: 'klingen', name: 'Wurfklingen', kurz: 'Klingen', text: 'Fünf Klingen im Fächer', kosten: 15, takt: .5, zahl: 5, faecher: .42, s: 24, v: 34, bruch: 10, z: -67.5, x: 37 },
   { id: 'harpune', name: 'Fangharpune', kurz: 'Harpune', text: 'Zieht den Gegner heran', kosten: 18, takt: .8, s: 36, v: 52, zieh: 15, bruch: 26, z: -99, dx: 5 },
   { id: 'schrot', name: 'Staubbüchse', kurz: 'Büchse', text: 'Kurze Reichweite, wirft um', kosten: 20, takt: .75, zahl: 9, faecher: .5, s: 15, v: 40, weite: 9, stoss: 9, bruch: 9, z: -171, dx: -5 },
   { id: 'ladung', name: 'Minenladung', kurz: 'Ladung', text: 'Fliegt im Bogen und sprengt', kosten: 30, takt: .9, s: 95, v: 17, bogen: true, spreng: 5.2, bruch: 45, z: -198, dx: 9 },
-  { id: 'rad', name: 'Sägerad', kurz: 'Rad', text: 'Kommt zurück und trifft doppelt', kosten: 22, takt: .9, s: 30, v: 26, rueck: true, bruch: 14, z: -243, dx: -6 },
-  { id: 'speer', name: 'Schienenspeer', kurz: 'Speer', text: 'Durchschlägt alles, stark gegen Panzer', kosten: 40, takt: 1.2, s: 150, v: 95, durch: true, panzer: 2.6, bruch: 60, z: -268, dx: 4 },
+  { id: 'rad', name: 'Sägerad', kurz: 'Rad', text: 'Kommt zurück und trifft doppelt', kosten: 22, takt: .9, s: 30, v: 26, rueck: true, bruch: 14, z: -78, x: -66 },
+  { id: 'speer', name: 'Schienenspeer', kurz: 'Speer', text: 'Durchschlägt alles, stark gegen Panzer', kosten: 40, takt: 1.2, s: 150, v: 95, durch: true, panzer: 2.6, bruch: 60, z: -229, x: -40 },
   { id: 'schwarm', name: 'Federschwarm', kurz: 'Schwarm', text: 'Acht Federn suchen ihr Ziel', kosten: 36, takt: 1, zahl: 8, faecher: 1.5, s: 26, v: 20, sucht: true, bruch: 9, z: null },
 ];

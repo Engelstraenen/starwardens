@@ -25,6 +25,9 @@ const sst = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x *
 const lerp = (a, b, t) => a + (b - a) * t;
 /** Verstecke: Felsnadel in der Schlucht (x, z, Radius), Kammer hinter der Bruchwand im Minenhof */
 export const NADEL = [27, -127, 4.6], KAMMER = { x0: 32, x1: 58, z: -222, wand: [45, -222] };
+/** Orte, die erst mit neuen Fähigkeiten erreichbar sind. Klötze: Mitte x, z, halbe Breite, halbe Tiefe, Höhe. Von x0 bis x1 liegt ringsum ein Graben, damit niemand über den Fels hineinklettert */
+export const KLOTZ = [[29, -60, 5, 5, 4.4, 14, 33.4], [38.4, -66, 4.6, 4.6, 8.4, 26, 46], [46, -57, 5.4, 4.6, 12.4], [-41.5, -72, 5.5, 5, 4.4, -47.6, -24], [-42, -232, 8, 5.4, 5.9, -49, -22]];
+export const SCHACHT = { x: -70, z: -72, r: 13, y: 4.4, tor: [-49, -72] }, DACH = [47.6, -57], TRESOR = [-46, -232];
 export const ORT = { start: [0, -8], markt: [0, -46], kante: -112, drueben: -164, hof: [0, -215], tor: -282, arena: [0, -352], arenaR: 58 };
 export const mitte = z => (z > -120 ? 9 * sin(z * .035) * sst(0, -40, z) : 0) + (z < -164 && z > -290 ? 7 * sin((z + 164) * .05) : 0);
 
@@ -36,8 +39,8 @@ function breite(z) {
 const terr = d => { // Terrassen: Steilwand, Absatz, Steilwand …
   if (d <= 0) return 0; let h = 0; for (const [a, b, H] of [[0, 5, 15], [17, 23, 17], [44, 52, 24], [92, 102, 14]]) h += H * sst(a, b, d); return h + d * .06;
 };
-/** Bodenhöhe; reicht für Figuren, Kamera und Netz */
-export function hoehe(x, z) {
+/** Gewachsener Fels ohne Einschnitte und Bauten */
+function grund(x, z) {
   const n = fbm3(x * .035, 3.1, z * .035, 3), dx = abs(x - mitte(z)) - breite(z) + (n - .5) * 13;
   let d = dx; if (z < -350) d = max(dx, hypot(x - ORT.arena[0], z - ORT.arena[1]) - 66 + (n - .5) * 13);
   if (z > 2) d = max(d, z - 14 + (n - .5) * 10);
@@ -50,14 +53,29 @@ export function hoehe(x, z) {
   if (x > KAMMER.x0 - 3 && x < 70 && z > -233 && z < -211) { const t = min(1, max(0, (x - KAMMER.x0) / (KAMMER.x1 - KAMMER.x0))), q = hypot(x - lerp(KAMMER.x0, KAMMER.x1, t), z - KAMMER.z), b = lerp(2.5, 6.4, sst(.72, .95, t)); y = lerp(min(y, y), g, 1 - sst(b, b + 1.5, q + (noise3(x * .5, 2, z * .5) - .5) * .8)); }
   return y;
 }
+const klotzAb = (k, x, z) => { const a = abs(x - k[0]) - k[2], b = abs(z - k[1]) - k[3]; return max(a, b) < 0 ? max(a, b) : hypot(max(a, 0), max(b, 0)); };
+const schachtAb = (x, z) => min(hypot(x - SCHACHT.x, z - SCHACHT.z) - SCHACHT.r, hypot(x - min(-46, max(-62, x)), z - SCHACHT.z) - 3);
+/** Gelände mit Einschnitten für die Bauten und den Schacht: daraus entsteht das Netz */
+function natur(x, z) {
+  let y = grund(x, z), gang = false;
+  if (x < -40 && z < -40 && z > -104) { const q = schachtAb(x, z) + (noise3(x * .45, 2, z * .45) - .5) * 1.1, u = SCHACHT.y; if (q < 24) { gang = q < .5; if (x < -45 && q < 3) y = max(y, u + 9 * sst(.5, 2.4, q)); y = q < .5 ? u + (noise3(x * .5, 6, z * .5) - .5) * .22 : min(y, u + 13 * sst(.5, 2.6, q) + 42 * sst(5, 13, q)); } }
+  if (x > 14 && x < 60 && z < -44 && z > -82 || !gang && x < -20 && x > -60 && (z < -57 && z > -87 || z < -216 && z > -248)) for (const k of KLOTZ) { const q = klotzAb(k, x, z); if (q < 8 && x > k[5] && x < k[6]) y += 13 * sst(.85, 1.8, y) * (1 - sst(5.5, 8, q)); if (q < 5) y = min(y, x > k[5] && x < k[6] ? .25 + 44 * sst(1.3, 5, q) : k[4] - .5 + 40 * sst(1.7, 5, q)); }
+  return y;
+}
+/** Bodenhöhe; reicht für Figuren und Kamera */
+export function hoehe(x, z) {
+  let y = natur(x, z); if (x > 20 && x < 56 || x < -30 && x > -54) for (const k of KLOTZ) { const q = klotzAb(k, x, z); if (q < 0) y = max(y, k[4]); }
+  return y;
+}
+const imBau = (x, z) => KLOTZ.some(k => klotzAb(k, x, z) < 1.8) || x < -44 && schachtAb(x, z) < 3;
 export const schlucht = z => z < ORT.kante - 2 && z > ORT.drueben + 2;
 
 const R = seeded(4711), rr = (a, b) => a + R() * (b - a);
 
 function gelaende() {
-  const xs = [], zs = []; for (let x = -190; x <= 190;) { xs.push(x); x += abs(x) < 72 ? 1.45 : 5; } for (let z = 60; z >= -500;) { zs.push(z); z -= z > 25 || z < -432 ? 5 : 1.45; }
+  const xs = [], zs = []; for (let x = -190; x <= 190;) { xs.push(x); x += x > -92 && x < 72 ? 1.45 : 5; } for (let z = 60; z >= -500;) { zs.push(z); z -= z > 25 || z < -432 ? 5 : 1.45; }
   const W = xs.length, H = zs.length, p = new Float32Array(W * H * 3), idx = [];
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 3, x = xs[i], z = zs[j], y = hoehe(x, z); p[o] = x; p[o + 1] = y; p[o + 2] = z; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 3, x = xs[i], z = zs[j], y = natur(x, z); p[o] = x; p[o + 1] = y; p[o + 2] = z; }
   for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
@@ -151,6 +169,34 @@ function lore(b, i) {
 }
 function fass(b, x, z, y = hoehe(x, z)) { const { rost, dunkel } = mats(); b.rohr(rost, .42, 1.2, [x, y + .6, z], [0, R() * 3, 0], 16); for (const k of [.12, .6, 1.08]) b.add(dunkel, new THREE.TorusGeometry(.43, .03, 5, 18), [x, y + k, z], [PI / 2, 0, 0]); }
 
+/** Flügelzeichen aus blankem Stahl: hier kommt nur weiter, wer die Schwinge gelernt hat. n Federpaare = nötige Flügelschläge */
+function fluegelzeichen(b, pos, ry, n) {
+  const { blank, dunkel, lampe } = mats(); b.in(pos, [0, ry, 0], 1, () => { b.kasten(dunkel, 1.9, .9 + n * .34, .1, [0, 0, 0]); for (const s of [-1, 1]) for (let k = 0; k < n; k++) for (let i = 0; i < 4; i++) b.kasten(blank, .62 - i * .09, .085, .05, [s * (.42 - i * .02), .16 + k * .42 - n * .14 - i * .1, .08], [0, 0, s * (.5 - i * .13)]); b.kasten(lampe, .12, .12, .06, [0, -.28 - n * .12, .08]); });
+}
+/** Dächer der Wasserhändler, Verladerampe mit vergessenem Schacht, Krails Tresor */
+function geheimbauten(b, W) {
+  const { stein, stahl, rost, dunkel, holz, lampe, blank, tuchR, tuchB, tuchG } = mats(), RB = seeded(321), q = (a, c) => a + RB() * (c - a), L = (x, y, z) => W.lichter.push(new THREE.Vector3(x, y, z));
+  // Häuser
+  KLOTZ.slice(0, 3).forEach(([x, z, a, c, h], i) => { b.kasten(stein, a * 2, h + 5, c * 2, [x, (h - 5) / 2 - .12, z]); b.kasten(holz, a * 2 + .5, .22, c * 2 + .5, [x, h - .11, z]); for (let k = -a + .5; k < a; k += 1.4) b.kasten(dunkel, .16, .16, c * 2 + 1, [x + k, h - .32, z]);
+    for (const s of [-1, 1]) { b.kasten(rost, .16, h + 4, .16, [x - a - .04, h / 2 - 2, z + s * (c - .5)]); b.kasten(holz, a * 2 + .3, .5, .16, [x, h + .2, z + s * (c + .1)]); }
+    for (const s of [-1, 1]) { const y = h - 1.7, zz = z + s * c * .48; b.kasten(dunkel, .1, 1.1, .9, [x - a - .02, y, zz]); b.kasten(lampe, .06, .8, .62, [x - a - .06, y, zz]); for (const v of [-.16, .16]) b.kasten(dunkel, .1, .86, .05, [x - a - .08, y, zz + v]); b.add([tuchR, tuchB, tuchG][(i + (s > 0 ? 1 : 0)) % 3], plane3(1.9, 1.5, .16, 40 + i), [x - a - .8, y + .95, zz], [0, 0, .42]); }
+    L(x - a - 1.2, h - 1.2, z); });
+  { const [x, z, a, , h] = KLOTZ[0]; b.rohr(rost, 1.15, 2.1, [x + 2.9, h + 1.3, z + 2.9], null, 24); for (const k of [.4, 1.3, 2.2]) b.add(dunkel, new THREE.TorusGeometry(1.18, .06, 6, 26), [x + 2.9, h + k, z + 2.9], [PI / 2, 0, 0]); W.blocker.push([x + 2.9, z + 2.9, 1.3]); fluegelzeichen(b, [x - a - .16, 1.75, z], -PI / 2, 1); b.stab(dunkel, [x - 4.4, h, z - 4.4], [x - 4.4, h + 3.4, z - 4.4], .06); b.add(tuchR, plane3(1.6, 1.1, .12, 71), [x - 3.6, h + 2.8, z - 4.4], [PI / 2, 0, 0]); }
+  { const [x, z, , , h] = KLOTZ[2]; for (const [u, v] of [[-3.8, -3.4], [-3.8, 3.4], [4, -3.4], [4, 3.4]]) b.rohr(holz, .09, 3.4, [x + u, h + 1.7, z + v], [q(-.03, .03), 0, q(-.03, .03)], 7); b.add(tuchB, plane3(9, 7.8, .8, 77), [x, h + 3.5, z], [0, 0, -.05]); for (let i = 0; i < 5; i++) fass(b, x + 3.9 - q(0, .9), z - 3 + i * .95, h); b.add(lampe, new THREE.SphereGeometry(.11, 8, 6), [x + .4, h + 2.6, z]); L(x + .4, h + 2.4, z); }
+  // Rampe und Stolleneingang
+  { const [x, z, a, c, h] = KLOTZ[3]; b.kasten(stein, a * 2, h + 5, c * 2, [x, (h - 5) / 2 - .1, z]); b.kasten(rost, a * 2 + .3, .24, c * 2 + .3, [x, h - .12, z]); for (let k = -c + .8; k < c; k += 1.6) b.kasten(dunkel, .3, h, .3, [x + a + .05, h / 2 - .2, z + k]); fluegelzeichen(b, [x + a + .24, 1.75, z], PI / 2, 1);
+    for (const u of [-46.6, -50, -53.4]) { for (const s of [-1, 1]) b.kasten(holz, .38, 4.6, .38, [u, h + 2.1, z + s * 2.75], [s * .05, 0, 0]); b.kasten(holz, .44, .44, 6.6, [u, h + 4.3, z]); b.kasten(dunkel, .5, .12, .5, [u, h + 3.95, z - 2.6]); } b.kasten(lampe, .22, .36, .22, [-46.3, h + 3.6, z + 1.7]); b.kasten(lampe, .22, .36, .22, [-53.1, h + 3.6, z - 1.7]); L(-45.6, h + 3.2, z + 1.5); L(-53, h + 3.2, z - 1.4);
+    for (let u = -37; u > -58; u -= .9) b.kasten(holz, .28, .1, 2, [u, h + .03, z + q(-.05, .05)], [0, q(-.06, .06), 0]); for (const s of [-.7, .7]) b.stab(blank, [-36.8, h + .14, z + s], [-58, h + .14, z + s], .04); }
+  // Prüfplatz der alten Wache: Sternring im Boden, zerbrochene Säulen, Ketten
+  { const { x, z, y, r } = SCHACHT, Y = y + .1; for (const [rr0, w] of [[6.4, .2], [6, .07], [2.1, .12]]) b.add(blank, new THREE.TorusGeometry(rr0, w, 5, 72), [x, Y - .02, z], [PI / 2, 0, 0], [1, 1, .35]); for (let i = 0; i < 8; i++) { const a = i * PI / 4; b.stab(i % 2 ? rost : blank, [x + cos(a) * 2.1, Y, z + sin(a) * 2.1], [x + cos(a + (i % 2 ? .12 : 0)) * 6, Y, z + sin(a) * 6], i % 2 ? .04 : .08); }
+    for (let i = 0; i < 9; i++) { const a = .52 + i * .642; if (abs(Math.atan2(sin(a), cos(a))) < .45) continue; const px = x + cos(a) * (r - 1.1), pz = z + sin(a) * (r - 1.1), h = i % 3 === 1 ? q(1.4, 2.4) : q(5.5, 8); b.kasten(stein, 1.5, .5, 1.5, [px, y + .2, pz], [0, -a, 0]); b.rohr(stein, .55, h, [px, y + h / 2, pz], [i % 3 === 1 ? q(-.06, .06) : 0, 0, 0], 12); if (h > 4) { b.kasten(stein, 1.45, .5, 1.45, [px, y + h, pz], [0, -a, 0]); b.kasten(lampe, .3, .42, .3, [px - cos(a) * .75, y + 3.1, pz - sin(a) * .75], [0, -a, 0]); if (i % 2) L(px - cos(a) * 1.4, y + 3.2, pz - sin(a) * 1.4); } W.blocker.push([px, pz, .85]); }
+    b.in([x - r - .2, y + 4.4, z], [0, PI / 2, 0], 1, () => { b.add(rost, new THREE.TorusGeometry(2.2, .16, 8, 40), [0, 0, 0]); for (let i = 0; i < 8; i++) { const a = i * PI / 4, l = i % 2 ? 1.2 : 2.1; b.stab(blank, [0, 0, .05], [cos(a) * l, sin(a) * l, .05], .1); } }); }
+  // Krails Tresor
+  { const [x, z, a, c, h] = KLOTZ[4], f = x + a; b.kasten(stahl, a * 2, h + 4, c * 2, [x, (h - 4) / 2 - .1, z]); b.kasten(rost, a * 2 + .3, .26, c * 2 + .3, [x, h - .13, z]); for (const s of [-1, 1]) { b.kasten(dunkel, .5, h, .7, [f, h / 2, z + s * (c - .5)]); b.kasten(lampe, .1, .7, .3, [f + .28, h - 1.2, z + s * (c - .5)]); }
+    b.in([f + .1, 2.3, z], [0, PI / 2, 0], 1, () => { b.rohr(rost, 1.75, .34, [0, 0, 0], [PI / 2, 0, 0], 40); b.add(blank, new THREE.TorusGeometry(1.75, .14, 8, 44), [0, 0, .12]); b.add(blank, new THREE.TorusGeometry(.62, .06, 8, 28), [0, 0, .42]); b.rohr(dunkel, .2, .5, [0, 0, .25], [PI / 2, 0, 0], 16); for (let i = 0; i < 8; i++) { const w = i * PI / 4; b.rohr(blank, .1, .16, [cos(w) * 1.4, sin(w) * 1.4, .2], [PI / 2, 0, 0], 10); if (i < 6) b.stab(blank, [0, 0, .42], [cos(i * PI / 3) * .62, sin(i * PI / 3) * .62, .42], .035, false); } });
+    fluegelzeichen(b, [f + .16, 2.3, z + 3.4], PI / 2, 2); for (let i = 0; i < 7; i++) b.kasten(i % 2 ? holz : rost, q(.8, 1.3), q(.6, 1), q(.8, 1.2), [x - a + q(.9, 2), h + .4, z - c + .9 + i * 1.5], [0, q(-.3, .3), 0]); L(f + 1.2, h - .8, z - 3); L(x - 1, h + 2.4, z); b.stab(dunkel, [x - 1, h, z + 4.4], [x - 1, h + 2.9, z + 4.4], .06); b.kasten(lampe, .26, .4, .26, [x - 1, h + 2.7, z + 4.2]); }
+}
+
 /** Für jeden Bodenpunkt: bis zu welcher Höhe reicht der Schatten der Wände zur Sonne hin? */
 function bergschatten() {
   const S = 3, W = 128, H = 188, h = new Float32Array(W * H), o = new Uint16Array(W * H), l = hypot(SONNE.x, SONNE.z), dx = SONNE.x / l, dz = SONNE.z / l, k = SONNE.y / l;
@@ -194,9 +240,9 @@ export function baueWelt(scene) {
   for (const [z0, dir] of [[ORT.kante + 2, -1], [ORT.drueben - 2, 1]]) { const y = hoehe(0, z0 - dir * 6) + .02, X = mitte(z0); for (let i = 0; i < 5; i++) { const l = 13 - abs(i - 2) * rr(1.5, 3.4); b.kasten(m.rost, 1.65, .4, l, [X - 3.4 + i * 1.7, y - .1 - (i % 2) * .03, z0 + dir * (l / 2 - 5)], [dir * rr(-.01, .03), 0, rr(-.012, .012)]); }
     for (const s of [-1, 1]) { b.kasten(m.stahl, .4, 1, 12, [X + s * 4.3, y - .5, z0 + dir * 1.5]); for (let k = -4; k < 7; k += 2.2) b.stab(m.stahl, [X + s * 4.3, y, z0 + dir * k], [X + s * 4.35, y + 1.1, z0 + dir * k], .05); b.stab(m.stahl, [X + s * 4.35, y + 1.1, z0 - dir * 4], [X + s * 4.35, y + 1.05, z0 + dir * 6.4], .045); } for (let i = 0; i < 7; i++) { const x = X + rr(-4, 4); b.stab(m.dunkel, [x, y - .3, z0 + dir * rr(5, 7)], [x + rr(-1, 1), y - rr(2, 7), z0 + dir * rr(8, 10)], .05); } }
   // Fördertürme auf den Absätzen, Bänder dazwischen
-  const T = [[-52, -70, 44], [-66, -96, 34], [58, -186, 40], [-60, -214, 50], [-74, -240, 36], [64, -246, 46], [88, -60, 40], [-128, -150, 60], [120, -170, 55]];
+  const T = [[-57, -41, 44], [-66, -96, 34], [58, -186, 40], [-60, -214, 50], [-74, -240, 36], [64, -246, 46], [88, -60, 40], [-128, -150, 60], [120, -170, 55]];
   for (const [x, z, h] of T) b.in([x, hoehe(x, z) - 1, z], [0, rr(-.3, .3), 0], 1, () => foerderturm(b, h, 4 + h * .06));
-  for (const [i, j] of [[0, 1], [3, 4], [2, 5], [7, 0]]) { const p = T[i], q = T[j], A = [p[0], hoehe(p[0], p[1]) + p[2] * .72, p[1]], B = [q[0], hoehe(q[0], q[1]) + q[2] * .6, q[1]]; for (const s of [-1, 1]) b.stab(m.rost, [A[0] + s * .9, A[1], A[2]], [B[0] + s * .9, B[1], B[2]], .22); const N = 14; for (let k = 0; k < N; k++) { const f = k / N, x = lerp(A[0], B[0], f), y = lerp(A[1], B[1], f), z = lerp(A[2], B[2], f); b.kasten(m.stahl, 2, .15, .5, [x, y, z]); if (k % 4 == 2) b.stab(m.stahl, [x, y, z], [x, hoehe(x, z), z], .25); } }
+  for (const [i, j] of [[0, 1], [3, 4], [2, 5], [7, 0]]) { const p = T[i], q = T[j], A = [p[0], hoehe(p[0], p[1]) + p[2] * .72, p[1]], B = [q[0], hoehe(q[0], q[1]) + q[2] * .6, q[1]]; for (const s of [-1, 1]) b.stab(m.rost, [A[0] + s * .9, A[1], A[2]], [B[0] + s * .9, B[1], B[2]], .22); const N = 14; for (let k = 0; k < N; k++) { const f = k / N, x = lerp(A[0], B[0], f), y = lerp(A[1], B[1], f), z = lerp(A[2], B[2], f); b.kasten(m.stahl, 2, .15, .5, [x, y, z]); if (k % 4 == 2 && !imBau(x, z)) b.stab(m.stahl, [x, y, z], [x, hoehe(x, z), z], .25); } }
   // Markt
   for (const [x, z, r, t] of [[-15, -30, .7, 'tuchR'], [-19, -43, 1.2, 'tuchB'], [-16, -57, 1.6, 'tuchR'], [16, -36, -1, 'tuchB'], [21, -49, -1.4, 'tuchR'], [15, -63, -1.9, 'tuchG'], [-21, -70, 1.9, 'tuchB']]) { const X = x + mitte(z); stand(b, W.lichter, X, z, r, m[t]); W.blocker.push([X, z, 3.1]); }
   for (let i = 0; i < 26; i++) { const z = rr(-22, -78), s = R() < .5 ? -1 : 1, x = mitte(z) + s * rr(9, 24); R() < .55 ? fass(b, x, z) : b.kasten(m.holz, rr(.7, 1.3), rr(.6, 1), rr(.7, 1.2), [x, hoehe(x, z) + .4, z], [0, rr(0, 3), 0]); }
@@ -212,16 +258,17 @@ export function baueWelt(scene) {
   { const z = ORT.tor, x = mitte(z), y = hoehe(x, z) - 1; for (const s of [-1, 1]) { b.kasten(m.stein, 5, 20, 6, [x + s * 10, y + 10, z]); b.kasten(m.rost, 5.6, 1.4, 6.6, [x + s * 10, y + 14, z]); b.kasten(m.lampe, .5, .9, .2, [x + s * 7.4, y + 9, z + 2]); W.lichter.push(new THREE.Vector3(x + s * 7, y + 8, z + 3)); } b.kasten(m.rost, 27, 3, 4, [x, y + 20.5, z]); b.kasten(m.dunkel, 24, 1, 5, [x, y + 18.6, z]); for (let i = -4; i < 5; i++) b.stab(m.dunkel, [x + i * 1.6, y + 18, z], [x + i * 1.6, y + rr(11, 15), z], .06); }
   // Arena: Krails Verladeplatz – Prangerbalken, Käfigwagen, Masten
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + .3, r = 53, x = cos(a) * r, z = ORT.arena[1] + sin(a) * r; if (z > -306) continue; const y = hoehe(x, z), h = rr(9, 15); b.in([x, y, z], [0, -a + PI / 2, 0], 1, () => { b.kasten(m.dunkel, .9, h, .9, [0, h / 2, 0]); b.kasten(m.rost, .7, .7, 6, [0, h - .6, 2]); b.stab(m.rost, [0, h - 4, 0], [0, h - .8, 3.4], .22); b.kasten(m.lampe, .4, .4, .4, [0, h - 1.4, 4.4]); }); if (i % 2) W.lichter.push(new THREE.Vector3(x * .9, y + h - 2, ORT.arena[1] + (z - ORT.arena[1]) * .9)); }
+  geheimbauten(b, W);
   scene.add(b.fertig());
 
   // Felsbrocken
   const fg = [rockGeo(4), rockGeo(2)], felder = {}, D = new THREE.Object3D(); let n = 0;
-  for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(hoehe(x + 1.5, z) - hoehe(x - 1.5, z)) + abs(hoehe(x, z + 1.5) - hoehe(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); n++; const fk = `${Math.floor(-z / 70)}${gr > 1 ? 'a' : 'b'}`; (felder[fk] ||= []).push(D.matrix.clone()); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
+  for (let i = 0; i < 2600 && n < 420; i++) { const z = rr(8, -412), w = breite(z), k = R(), s = R() < .5 ? -1 : 1, x = mitte(z) + s * (k < .72 ? w - rr(-3, 6) : rr(6, w)); if (z < ORT.kante + 6 && z > ORT.drueben - 6) continue; if (abs(grund(x + 1.5, z) - grund(x - 1.5, z)) + abs(grund(x, z + 1.5) - grund(x, z - 1.5)) > 2.6) continue; const gr = k < .72 ? rr(.5, 2.6) : rr(.12, .5); if (hypot(x, z - ORT.arena[1]) < 44 && gr > .5) continue; D.position.set(x, hoehe(x, z) + gr * .15, z); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(gr * rr(.8, 1.4), gr * rr(.55, .9), gr * rr(.8, 1.3)); D.updateMatrix(); if (imBau(x, z)) continue; n++; const fk = `${Math.floor(-z / 70)}${gr > 1 ? 'a' : 'b'}`; (felder[fk] ||= []).push(D.matrix.clone()); if (gr > .9 && abs(x - mitte(z)) < w - 1) W.blocker.push([x, z, gr * 1.1]); }
   for (const k in felder) { const m = new THREE.InstancedMesh(fg[k.endsWith('a') ? 0 : 1], boden, felder[k].length); felder[k].forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = k.endsWith('a'); m.receiveShadow = true; m.userData.noEnhance = true; scene.add(m); }
 
   // Kiesel, Schutt und trockenes Gras, abschnittsweise damit nur Sichtbares gezeichnet wird
   { const kg = rockGeo(1), hg = halme(), hm = halmStoff(); kg.deleteAttribute('uv1');
-    const streue = (geo, mat, je, fn, schatten) => { for (let a = 0; a < 6; a++) { const l = []; for (let i = 0; i < je * 3 && l.length < je; i++) { const z = 6 - (a + R()) * 70, w = breite(z), x = mitte(z) + rr(-w - 2, w + 2); if (z < ORT.kante + 1 && z > ORT.drueben - 1 || abs(hoehe(x + .6, z) - hoehe(x - .6, z)) > 1.1) continue; if (!fn(x, z, abs(x - mitte(z)), w)) continue; D.position.y = hoehe(x, z) + D.position.y; D.position.x = x; D.position.z = z; D.updateMatrix(); l.push(D.matrix.clone()); } const q = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((x, i) => q.setMatrixAt(i, x)); q.receiveShadow = true; q.castShadow = schatten; q.userData.noEnhance = true; scene.add(q); } };
+    const streue = (geo, mat, je, fn, schatten) => { for (let a = 0; a < 6; a++) { const l = []; for (let i = 0; i < je * 3 && l.length < je; i++) { const z = 6 - (a + R()) * 70, w = breite(z), x = mitte(z) + rr(-w - 2, w + 2); if (z < ORT.kante + 1 && z > ORT.drueben - 1 || abs(grund(x + .6, z) - grund(x - .6, z)) > 1.1) continue; if (!fn(x, z, abs(x - mitte(z)), w) || imBau(x, z)) continue; D.position.y = hoehe(x, z) + D.position.y; D.position.x = x; D.position.z = z; D.updateMatrix(); l.push(D.matrix.clone()); } const q = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((x, i) => q.setMatrixAt(i, x)); q.receiveShadow = true; q.castShadow = schatten; q.userData.noEnhance = true; scene.add(q); } };
     streue(kg, boden, 520, (x, z, d, w) => { if (R() > .25 + d / w) return false; const g = R() ** 3 * .2 + .03; D.position.set(0, g * .1, 0); D.rotation.set(R() * 6, R() * 6, R() * 6); D.scale.set(g * rr(.8, 1.5), g * rr(.5, .9), g * rr(.8, 1.3)); return true; }, false);
     streue(hg, hm, 330, (x, z, d, w) => { if (d < 5 || noise3(x * .12, 21, z * .12) < .5) return false; const g = rr(.55, 1.25); D.position.set(0, -.03, 0); D.rotation.set(0, R() * 6, 0); D.scale.set(g, g * rr(.7, 1.2), g); return true; }, false); W.halme = hm; }
   // Bruchwand vor der Kammer: geschichtete Platten, dahinter Dunkel
@@ -241,9 +288,11 @@ export function baueWelt(scene) {
   };
   /** Steilwände: p kam von (x0, z0). Zu steil heißt entlanggleiten oder stehen bleiben */
   W.wand = (p, x0, z0) => {
-    const steil = (x, z) => { const dx = x - x0, dz = z - z0, l = hypot(dx, dz); if (l < 1e-5) return false; return hoehe(x + dx / l * .6, z + dz / l * .6) - p.y > 1.15 && hoehe(x, z) > p.y - .3; };
+    const steil = (x, z) => { const dx = x - x0, dz = z - z0, l = hypot(dx, dz); if (l < 1e-5) return false; const h = hoehe(x, z); return h > p.y - .3 && max(h, hoehe(x + dx / l * .6, z + dz / l * .6)) - p.y > 1.15; };
     if (!steil(p.x, p.z)) return false; const x = p.x, z = p.z; if (!steil(x, z0)) p.z = z0; else if (!steil(x0, z)) p.x = x0; else { p.x = x0; p.z = z0; } return true;
   };
+  /** Steht p auf einer Steilwand, rutscht er hangabwärts. In der Schlucht nicht, dort trägt der Wind */
+  W.rutsch = (p, dt) => { if (p.z < ORT.kante + 6 && p.z > ORT.drueben - 6 || KLOTZ.some(k => klotzAb(k, p.x, p.z) < .1)) return false; const e = .35, gx = (natur(p.x + e, p.z) - natur(p.x - e, p.z)) / (2 * e), gz = (natur(p.x, p.z + e) - natur(p.x, p.z - e)) / (2 * e), l = hypot(gx, gz); if (l < 1.6) return false; p.x -= gx / l * 5.5 * dt; p.z -= gz / l * 5.5 * dt; return true; };
   /** Kreis-Hindernisse: schiebt p heraus */
   W.stoss = (p, r = .5) => { for (const [x, z, q] of W.blocker) { const dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz, k = q + r; if (d < k * k && d > 1e-6) { const l = Math.sqrt(d); p.x = x + dx / l * k; p.z = z + dz / l * k; } } };
   return W;

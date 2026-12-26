@@ -83,8 +83,8 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
         }
         if (g.z === 'schlag' && g.t > g.dauer) { g.z = 'steh'; g.t = 0; g.warte = A.zug ? .15 : A.takt ? R(4, 6) : R(.35, 1.1); if (A.zug) kette.visible = false; }
       } else {   // laufen, umkreisen, angreifen
-        g.blick = dreh(g.blick, a, dt * 7); g.warte -= dt * eile; const soll = g.schuetze || g.typ === 'trommel' ? 11 : g.zw ? 2.6 : g.typ === 'spreng' ? 1 : token(g) ? 1.5 : 4.6, k = d > soll + .5 ? 1 : d < soll - 1.1 ? -.7 : 0, sp = g.sp * (eile > 1 ? 1.2 : 1); vx = z.x * k * sp; vz = z.z * k * sp;
-        if (!k) { vx += z.z * g.seite * 1.3; vz -= z.x * g.seite * 1.3; if (Math.random() < dt * .3) g.seite *= -1; }
+        g.blick = dreh(g.blick, a, dt * 7); g.warte -= dt * eile; const soll = g.schuetze || g.typ === 'trommel' ? 11 : g.zw ? 2.6 : g.typ === 'spreng' ? 1 : token(g) ? 1.5 : 4.6, k = d > soll + .5 ? 1 : d < soll - 1.1 ? -.7 : 0, sp = g.sp * (eile > 1 ? 1.2 : 1); vx = z.x * k * sp; vz = z.z * k * sp; if (g.ruht) vx = vz = 0;
+        if (!k && !g.ruht) { vx += z.z * g.seite * 1.3; vz -= z.x * g.seite * 1.3; if (Math.random() < dt * .3) g.seite *= -1; }
         for (const o of L) if (o !== g && !o.tot && o.art === 'legion') { const ex = g.pos.x - o.pos.x, ez = g.pos.z - o.pos.z, e = Math.hypot(ex, ez); if (e < 1.5 && e > .01) { vx += ex / e * (1.5 - e) * 4; vz += ez / e * (1.5 - e) * 4; } }
         if (g.warte <= 0 && (g.schuetze ? d < 18 : g.zw || g.typ === 'spreng' || (g.typ === 'trommel' && L.some(o => o !== g && !o.tot)) ? d < reichweite[g.typ] : token(g) && (d < (reichweite[g.typ] === 24 ? 2.6 : reichweite[g.typ]) || (g.typ === 'normal' && d > 3.4 && d < 6 && Math.random() < dt * .8)))) angriffLegion(g, d);
         if (g.z !== 'schlag') { const l = Math.hypot(g.v.x, g.v.z) / g.gr; if (l < .3 && g.schuetze) F.spiel('Pistol_Idle_Loop'); else F.lauf(l, dt, g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick) < -.3); }

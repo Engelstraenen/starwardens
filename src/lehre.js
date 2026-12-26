@@ -8,7 +8,7 @@ export function baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, pla
   const LEKTION = [
     ['Laufen', () => taste('Mit WASD laufen', 'Mit dem linken Stick laufen', 'Links auf dem Bildschirm ziehen'), dt => (z.a = (z.a || 0) + Math.hypot(H.v.x, H.v.z) * dt) / 6, []],
     ['Umsehen', () => taste('Mit der Maus umsehen', 'Mit dem rechten Stick umsehen', 'Rechts auf dem Bildschirm ziehen'), () => { const d = Math.abs(S.yaw - yaw); yaw = S.yaw; return (z.a = (z.a || 0) + Math.min(.3, d)) / 1.2; }, []],
-    ['Springen', () => taste('Leertaste. In der Luft noch einmal für den Doppelsprung', 'A. In der Luft noch einmal für den Doppelsprung', '[[sprung]] antippen. In der Luft noch einmal für den Doppelsprung'), () => { z.a = Math.max(z.a || 0, H.boden ? 0 : H.spruenge); return z.a / 2; }, ['sprung']],
+    ['Springen', () => taste('Leertaste, zweimal springen', 'A, zweimal springen', '[[sprung]] zweimal antippen'), () => { if (!H.boden && H.spruenge > 0 && !z.l) z.a = (z.a || 0) + 1; z.l = !H.boden; return (z.a || 0) / 2; }, ['sprung']],
     ['Ausweichen', () => taste('Umschalt: zweimal ausweichen', 'B: zweimal ausweichen', '[[dash]] zweimal antippen'), () => { if (H.dash > 0 && !z.d) z.a = (z.a || 0) + 1; z.d = H.dash > 0; return (z.a || 0) / 2; }, ['dash']],
     ['Leichte Hiebe', () => taste('Dreimal Linksklick', 'Dreimal X', 'Dreimal [[schlag]]'), kette('LLL'), ['schlag'], { f: 'LLL' }],
     ['Schwere Hiebe', () => taste('Zweimal Rechtsklick', 'Zweimal Y', 'Zweimal [[charge]]'), kette('SS'), ['charge'], { f: 'SS' }],

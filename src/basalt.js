@@ -12,7 +12,7 @@ function prisma() { // Sechskant mit gebrochener Oberkante, Höhe 1
 export function baueBasalt(scene, W, ORT, mitte, hoehe, breite) {
   const R = seeded(4711), rr = (a, b) => a + R() * (b - a), geo = prisma(), stoff = basaltStoff(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const teile = [], gruppen = [];
-  const frei = [...NOTIZEN, ...FEUER, ...WAFFEN.filter(w => w.z != null)].map(o => [mitte(o.z) + (o.dx || 0), o.z, 3.5]); frei.push([mitte(-236) + 7, -236, 5]);
+  const frei = [...NOTIZEN, ...FEUER, ...WAFFEN.filter(w => w.z != null)].map(o => [o.x ?? mitte(o.z) + (o.dx || 0), o.z, 3.5]); frei.push([mitte(-236) + 7, -236, 5]);
   /** Bündel: außen niedrig, innen hoch, leicht geneigt. riesig = nur Kulisse */
   const buendel = (x, z, r, h, fest) => {
     const G = { x, z, r: r + .25, kraft: 3, zu: true, teile: [], b: fest ? null : [x, z, r + .25] }, d = fest ? r * .24 : .27, kipp = rr(-.05, .05), kz = rr(-.05, .05), n = ceil(r / d / 1.5);

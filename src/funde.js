@@ -7,6 +7,6 @@ export const NOTIZEN = [
 ];
 /** Leuchtfeuer: ab: Phasen, in denen sie benutzt werden können */
 export const FEUER = [
-  { id: 'rampe', name: 'Rampe', z: -13, dx: -3 }, { id: 'zelte', name: 'Zeltmarkt', z: -80, dx: 4 }, { id: 'kante', name: 'Gesprengte Brücke', z: -103, dx: 7 },
+  { id: 'rampe', name: 'Rampe', z: -13, dx: -3 }, { id: 'zelte', name: 'Zeltmarkt', z: -80, dx: 4 }, { id: 'kante', name: 'Gesprengte Brücke', z: -103, dx: 7 }, { id: 'schacht', name: 'Vergessener Schacht', z: -70.3, dx: -43 },
   { id: 'hof', name: 'Minenhof', z: -177, dx: -6 }, { id: 'schmiede', name: 'Feldschmiede', z: -240, dx: 1 }, { id: 'tor', name: 'Krails Tor', z: -276, dx: 4 },
 ];
