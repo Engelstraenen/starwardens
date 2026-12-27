@@ -13,7 +13,7 @@ export const TYPEN = {
   klinge: { name: 'Klingenläufer', hp: 110, gr: .95, sp: 6.2, ton: 0xc9a48c },
   spreng: { name: 'Sprengläufer', hp: 70, gr: .98, sp: 5.4, ton: 0xd6b48c },
   trommel: { name: 'Taktgeber', hp: 180, gr: 1.06, sp: 3.6, ton: 0xa89c90 },
-  eintreiber: { name: 'DER EINTREIBER', hp: 3300, gr: 1.5, sp: 3.9, zaeh: 7.5, zw: true, ton: 0xb48a70 },
+  eintreiber: { name: 'DER EINTREIBER', hp: 2500, mild: .78, gr: 1.5, sp: 3.9, zaeh: 7.5, zw: true, ton: 0xb48a70 },
   kettenwart: { name: 'DER KETTENWÄRTER', hp: 4300, gr: 1.46, sp: 3.7, zaeh: 7.5, zw: true, ton: 0x8f8a86 },
   waechter: { name: 'DER ERSTE WÄCHTER', hp: 6400, gr: 1.4, sp: 4.8, zaeh: 8.5, zw: true, ton: 0xc4bfb4 },
   kraehe: { name: 'DIE STURMKRÄHE', hp: 4200, gr: 1.26, sp: 5.6, zaeh: 6.5, zw: true, ton: 0x6e6a70 },

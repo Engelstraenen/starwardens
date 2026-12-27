@@ -72,11 +72,11 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
           if (g.schuetze) { const m = new THREE.Mesh(sg, sm); F.G.handR.getWorldPosition(m.position); p.copy(spieler).y += 1.2; m.userData.v = p.sub(m.position).normalize().multiplyScalar(22).clone(); m.lookAt(q.copy(m.position).add(m.userData.v)); m.userData.t = 0; m.userData.g = g; scene.add(m); schuesse.push(m); ton('throw'); FX.licht(m.position, 0xff3020, 12, .1); }
           else if (A.takt) { ton('drum'); FX.welle(g.pos, 9, .5); for (const o of L) if (o !== g && !o.tot && o.art === 'legion' && o.pos.distanceTo(g.pos) < 20) o.wut = 7; }
           else if (A.knall) { g.selbst = true; explodiere(g, A.kreis); stirb(g, null); }
-          else if (A.zug) { ton('throw'); if (d < A.zug && diff(g.blick, a) < .3 && Math.abs(dy) < 3) { const e = held.nimm(A.s * Math.sqrt(G.haerte || 1), g.pos, { g }); if (e === 'treffer') { held.v.copy(z).multiplyScalar(-Math.min(24, d * 2.4)); held.v.y = 4; g.warte = .1; } else if (e === 'parade') wanke(g, 1.4, 70); } }
+          else if (A.zug) { ton('throw'); if (d < A.zug && diff(g.blick, a) < .3 && Math.abs(dy) < 3) { const e = held.nimm(A.s * (TYPEN[g.typ]?.mild || 1) * Math.sqrt(G.haerte || 1), g.pos, { g }); if (e === 'treffer') { held.v.copy(z).multiplyScalar(-Math.min(24, d * 2.4)); held.v.y = 4; g.warte = .1; } else if (e === 'parade') wanke(g, 1.4, 70); } }
           else {
             ton(g.zw ? 'swingH' : 'swing'); if (A.kreis) { FX.welle(g.pos, A.kreis * 1.2, .5); FX.staub(g.pos, 14, 1.6); FX.stoss(.5); ton('slam'); }
             if (A.kreis ? d < A.kreis && dy < .8 && dy > -2 : d < (A.r || 2.1) * g.gr && Math.abs(dy) < 1.6 && diff(g.blick, a) < .9) {
-              const e = held.nimm(A.s * Math.sqrt(G.haerte || 1) * (g.wut > 0 ? 1.25 : 1), g.pos, { g, art: g.rot ? 'rot' : '', schwer: g.rot });
+              const e = held.nimm(A.s * (TYPEN[g.typ]?.mild || 1) * Math.sqrt(G.haerte || 1) * (g.wut > 0 ? 1.25 : 1), g.pos, { g, art: g.rot ? 'rot' : '', schwer: g.rot });
               if (e === 'parade') { g.v.addScaledVector(z, -4); wanke(g, 1.5, 58); } else if (e === 'geist') wanke(g, 1, 24); else if (e === 'schild') { g.v.addScaledVector(z, -6); wanke(g, .8, 12); }
             }
           }

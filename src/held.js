@@ -29,6 +29,16 @@ export const SPECIALS = {
 const CLIP = { vorstoss: 'stich', durchstoss: 'stich', thrust: 'stich', slash1: 'hieb1', kreuz1: 'hieb1', slash2: 'hieb2', kreuz2: 'hieb2', rueckhand: 'hieb2', halbmond: 'hieb3', halbmond2: 'hieb4', slash3: 'wucht1', ueberkopf: 'wucht1', aufwaerts: 'wucht3', schraube: 'lade1' };
 // Einschlag im Boden: [Radius des Kraters, Stärke]
 /** Wege der Klingenspitze, im Spiel gemessen: Reichweite, tiefster und höchster Punkt über Solaris' Füßen */
+const gl2 = x => x * x * (3 - 2 * x);
+/** Haltung der Beine bei Angriffen in der Luft: Ausholen, Treffer, Ausschwung. Werte siehe F.schwebe */
+const LUFTART = {
+  schnitt: [[14, -4, 42, -40, 62, 5, 40], [-8, 34, 14, -38, 16, 7, 46], [-2, 16, 26, -34, 44, 6, 42]],   // Bogen spannen, Schere, ausschwingen
+  hoch: [[-10, 38, 58, -22, 30, 6, 30], [12, 2, 6, -30, 24, 5, 52], [16, -8, 14, -36, 44, 5, 50]],        // aus der Hocke der Klinge nach strecken
+  spalt: [[24, -26, 74, -44, 84, 8, 48], [-22, 40, 10, 14, 16, 10, 30], [-12, 28, 22, -8, 30, 9, 34]],     // ganzer Körper als Bogen, dann peitschen beide Beine nach vorn
+  stich: [[4, 12, 48, -30, 62, 5, 40], [26, -34, 8, -52, 12, 4, 56], [20, -26, 18, -46, 28, 5, 52]],       // langgestreckt wie ein Speer
+  kreisel: [[4, 6, 20, -10, 70, 6, 44], [2, 4, 6, 18, 84, 14, 50], [2, 2, 10, 6, 60, 10, 46]],             // ein Bein lang als Achse, das andere angezogen
+  sturz: [[26, -30, 70, -46, 88, 8, 50], [18, -22, 40, -48, 56, 7, 54], [-6, 26, 30, -24, 44, 9, 30]] };
+const luftart = c => /^(ferse|doppelsalto|mondfall|muehle|rueckwirbel|lade[123]|kzug|kwurf|halten\d?|stille|satz)$/.test(c) ? null : c === 'fallbeil' ? 'sturz' : /^(stich|stiche|vorstoss|thrust|durchstoss|schraube|ramme|voll1)$/.test(c) ? 'stich' : /^(wirbel|spin|orkan|kehr|hieb3)$/.test(c) ? 'kreisel' : /^(ueberkopf|axt|wucht4|hieb5|slash3|voll2|exec|kreuzstern)$/.test(c) ? 'spalt' : /^(aufwaerts|wucht3|hieb4)$/.test(c) ? 'hoch' : 'schnitt', lh = Array(7).fill(0);
 const KLINGE = { axt: [2.4, -.3, 3.4], doppelsalto: [2.5, -.7, 4.6], ferse: [1.9, .5, 1.8], hieb1: [2.1, .4, 2.7], hieb2: [2, .2, 2.9], hieb3: [2.1, .3, 1.5], hieb4: [2, .5, 2.6], kehr: [2.2, .1, 3.1], kreuzstern: [3, 0, 2.9], lade1: [2.6, 1, 2.9], lade3: [2.3, -.7, 5.4], luft1: [1.9, .3, 2.5], luft2: [1.9, .3, 2.7], mondfall: [2.4, -.6, 5.7], muehle: [2.2, -.1, 2.9], orkan: [2.5, .2, 2.6], ramme: [2.5, .8, 1.6], rueckwirbel: [2.3, .9, 2], sense: [2.1, -.1, 1.5], stich: [2.4, .9, 1.5], stiche: [2.5, .9, 1.5], stille: [2.5, .4, 1.8], wirbel: [2.1, .8, 1.5], wucht1: [2.3, -.3, 2.8], wucht2: [2.1, .4, 1.8], wucht3: [2.1, -.4, 4], wucht4: [2.4, -.7, 4.3], lade2: [2.3, .1, 5.1], hieb5: [2.2, -.3, 3.1], knauf: [1.7, .8, 1.9], sweep: [2, .3, 1.5], durchstoss: [2.4, .9, 1.5], aufwaerts: [2.1, -.4, 4], schraube: [2.5, .9, 2.9], halbmond: [2.2, .3, 1.5], halbmond2: [2.2, .3, 1.5], fallbeil: [2.2, -.1, 3.5], konter: [2, .9, 1.9] }, STAHL = [2.3, 0, 2.7];
 const EINSCHLAG = { axt: [2, .6], doppelsalto: [3.4, .95], mondfall: [4.2, 1.15], hieb5: [2.4, .75], wucht1: [1.7, .5], wucht4: [4, 1.1], lade3: [6.2, 1.4] };
 /** "bewegung:schaden!>*" in Hiebe zerlegen */
@@ -127,9 +137,10 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
   };
   H.gibEnergie = n => { if (H.ahnen < 3) H.en = Math.min(100, H.en + n); };
   H.heile = n => { H.hp = Math.min(H.hpMax, H.hp + n * (1 + H.wert('heil'))); };
-  H.gibXp = n => { H.xp += n; H.beiXp?.(n); let auf = false; while (H.xp >= H.xpNaechste()) { H.xp -= H.xpNaechste(); H.stufe++; H.punkte += 3; H.hpMax += 12; H.hp = H.hpMax; auf = true; } if (auf) { FX.welle(H.pos, 3.5, .6, 0xb09a80); ton('level'); H.beiStufe?.(H.stufe); } };
-  H.xpNaechste = () => 80 + (H.stufe - 1) * 70;
+  H.gibXp = n => { H.xp += n; H.beiXp?.(n); let auf = false; while (H.xp >= H.xpNaechste()) { H.xp -= H.xpNaechste(); H.stufe++; H.punkte++; H.hpMax += 15; H.hp = H.hpMax; auf = true; } if (auf) { FX.welle(H.pos, 3.5, .6, 0xb09a80); ton('level'); H.beiStufe?.(H.stufe); } };
+  H.xpNaechste = () => 110 + (H.stufe - 1) * 80;
   function special(n, was) {
+    if (!H.gabe.has(was === 'wut' ? 'wut' : 'ehre')) return;
     if (!n) return H.beiLeerPlatz?.();
     if (H.move?.special || H.starr > 0) return; if (H[was] < 100) return H.beiNichtVoll?.(was, H[was]); H[was] = 0; H.sicher = Math.max(H.sicher, .5);
     const kette = Math.max(H.comboZeit > 0 ? lauf().length : 0, H.letzteZeit > 0 ? 5 : 0), farbe = STUFEN[H.ahnen].farbe, m = H.schadenMal() * 1.5 * (kette > 2 ? 1.4 : 1); if (kette > 2) melde('Kombo + Special');    // in Normalform nur Druck, Staub, Funken
@@ -253,7 +264,7 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
       if (H.lade > .3 && Math.random() < dt * 22) { schwert.spitze.getWorldPosition(tip); tip.y = Math.max(tip.y - .1, bodenH(tip.x, tip.z) + .05); FX.funken(tip, 3, null, 3.5); } if (st > .2) H.blick = dreh(H.blick, wa, 1 - Math.exp(-dt * 8));
     } else if (bereit && (H.lade > 0 || H.schwerWunsch > 0)) { const s = LADEN.filter(x => H.lade >= x).length; H.lade = 0; H.schwerWunsch = 0; s ? ladehieb(s, wa, st) : hieb('S', wa, st); }
     H.ladeStufe = LADEN.filter(x => H.lade >= x).length; FX.aura(H.pos, H.lade > .12 ? Math.max(.35, H.ladeStufe) : 0, dt, S.farbe);
-    if (frei) for (const i of [0, 1]) if (neu['kunst' + (i + 1)] && (!H.move || H.move.getroffen) && !H.kuenste.start(i)) H.beiKunstLeer?.(i);
+    if (frei && H.gabe.has('kunst')) for (const i of [0, 1]) if (neu['kunst' + (i + 1)] && (!H.move || H.move.getroffen) && !H.kuenste.start(i)) H.beiKunstLeer?.(i);
     if (frei && neu.wechsel) H.fern.wechsel(1); if (frei && neu.wechselz) H.fern.wechsel(-1);
     if (frei && H.waffen.length && H.dash <= 0 && H.schild < .4 && (neu.feuer || (an.feuer && H.fern.waffe().auto)) && (!H.move || (H.move.getroffen && !H.move.special && !H.move.rest))) { if (H.fern.schuss(kamW, I.neigung || 0)) { H.move = null; H.comboZeit = Math.max(H.comboZeit, .9); } }
     if (frei && neu.haken && (!H.move || (H.move.getroffen && !H.move.rest) || H.haken.an)) { const w = st > .2 ? wa : null; if (H.haken.los(w, H.kampf)) H.schild = 0; }
@@ -274,7 +285,11 @@ export function baueHeld({ scene, FX, ton, welt, schwert, fluegel }) {
       if (H.haengt) ks = ['kzug', .5, 1]; else if (H.move) { const u = H.move.t / H.move.d; ks = [H.move.c, u, 1]; } else if (H.satz > 0) ks = ['satz', (SATZ - Math.max(0, H.dash) + .14 - H.satz) / (SATZ + .14), 1]; else if (H.lade > .05) ks = [['halten', 'halten', 'halten2', 'halten3'][H.ladeStufe], H.zeitK * 1.6 % 1, Math.min(1, H.lade * 6)]; else if (H.zeigt > 0 && H.waffen.length && H.takt > -.7) applyMove(A, 'schuss', .5, Math.min(1, H.zeigt * 5), null); else if (H.parade > 0) ks = ['parade', .3, 1]; else if (H.schild > .05) ks = ['schild', H.zeitK % 1, H.schild]; }
     H.zeitK = (H.zeitK || 0) + dt * .5; const ruhig = !H.tot && H.boden && H.dash <= 0 && H.starr <= 0 && H.kampf && v2 < .5 && !(H.zeigt > 0); H.wache = klemm((H.wache || 0) + (ruhig ? dt * 5 : -dt * 9), 0, 1);
     F.folge(); if (H.wache > 0) F.kampf('stand', H.zeitK * .8 % 1, H.wache); const luft = H.boden || H.riese ? 1 : .75, geht = ks && !H.move && ks[0] !== 'satz' && v2 > .5 ? 0 : 1;
-    if (ks) F.kampf(ks[0], ks[1], ks[2], geht * luft); F.stand(b, H.boden && ks && H.move && !H.move.dreht && !H.move.frei && geht && ks[1] > .3 && ks[1] < .85); F.glatt(dt, (H.move ? 'm' + H.move.id : ks ? ks[0] : H.boden ? 'b' : 'l') + geht, H.move ? .15 : H.satz > 0 ? .12 : undefined);
+    if (ks) F.kampf(ks[0], ks[1], ks[2], geht * luft); {   // in der Luft: eigene Beinarbeit statt des Stands vom Boden
+      const m = H.move, A = m && !H.riese && !H.haengt && ks ? luftart(m.c) : null, an = A && !H.boden && !H.tot; if (an && m.id !== H.luftId) { H.luftId = m.id; H.luftBein = F.vornBein(m.c, m.hits[0] > 1 ? .4 : m.hits[0]); F.kampf(ks[0], ks[1], ks[2]); }
+      H.schweb = klemm((H.schweb || 0) + (an ? dt * 11 : -dt * 8), 0, 1); if (an) { const u = m.t / m.d, h = m.hits.reduce((x, y) => Math.abs(y - u) < Math.abs(x - u) ? y : x), t = h > 1 ? .4 : h, P = LUFTART[A], v = u < t ? gl2(klemm(1 - (t - u) / .2, 0, 1)) : 1 + gl2(klemm((u - t - .06) / .26, 0, 1)), i = Math.min(1, v | 0), r = v - i; for (let j = 0; j < 7; j++) lh[j] = P[i][j] + (P[i + 1][j] - P[i][j]) * r; }
+      if (H.schweb > 0 && ks && m) F.schwebe(lh, gl2(H.schweb), H.luftBein); }
+    F.stand(b, H.boden && ks && H.move && !H.move.dreht && !H.move.frei && geht && ks[1] > .3 && ks[1] < .85); F.glatt(dt, (H.move ? 'm' + H.move.id : ks ? ks[0] : H.boden ? 'b' : 'l') + geht, H.move ? .15 : H.satz > 0 ? .12 : undefined);
     { const g = F.gelenke, m = H.move, mu = m ? m.t / m.d : 0, zw = H.wache > .3 || ks && !m; g.griff.L = H.gleitet ? 1 : m ? (m.dreht || m.frei ? .75 : .12) : zw ? 0 : H.boden ? (H.dash > 0 ? .7 : v2 > 5 ? .22 : .48) : .85; g.maul = H.starr > 0 ? .8 : m && (m.schwer || m.special) ? klemm(1 - Math.abs(mu - (m.hits?.[0] > 1 ? .4 : m.hits?.[0] ?? .4)) * 4, 0, 1) : m ? klemm(.45 - Math.abs(mu - (m.hits?.[0] ?? .4)) * 2, 0, .45) : H.lade > .05 ? .25 : 0; }
     F.schwer(dt, H.blick, H.v.x, H.v.z, { neig: H.tot || H.riese || H.dash > 0 ? 0 : H.move ? .35 : 1, extra: wirbelt, w: H.move ? 26 : 17 }); F.root.updateMatrixWorld(true); fl.update(dt, H); schwert.spitze.getWorldPosition(tip); if (dt > .004) { bahn.copy(tip).sub(altTip).sub(z.copy(H.pos).sub(altPos)); if (bahn.lengthSq() > 9) bahn.set(0, 0, 0); } altTip.copy(tip); altPos.copy(H.pos); schwert.fuss.getWorldPosition(base); H.fern.update(dt, kamW); const mu = H.move ? H.move.t / H.move.d : 1; spur.schiebe(base, tip, !!H.move && mu > (H.move.lahm ? H.move.hits[0] * .6 : .1) && mu < Math.min(.82, (H.move.hits.at(-1) > 1 ? .66 : H.move.hits.at(-1)) + .16), dt);
     // Nachbilder bei Drehungen, Sprüngen und weiten Sätzen

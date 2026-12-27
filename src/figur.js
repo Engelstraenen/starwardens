@@ -149,6 +149,17 @@ export function baueFigur(name, o = {}) {
     D.k.knochen.forEach((kn, j) => { const o = j * 4, g = beine < 1 && /thigh|shin|foot|hips/.test(kn) ? w * beine : w; kq.set(W(o), W(o + 1), W(o + 2), W(o + 3)).normalize(); G[kn].quaternion.slerp(kq, g); });
     const o = D.k.knochen.length * 4; kv.set(W(o), W(o + 1), W(o + 2)).divideScalar(8000).add(pos.hips); G.hips.position.lerp(kv, w * beine); return true;
   };
+  /** Luft-Haltung: Hüfte streckt sich, die Beine folgen eigenen Winkeln. Brust und Arme bleiben, damit die Klinge ihren Weg behält.
+   *  p = [Hüftneigung, vorderer Schenkel, vorderes Knie, hinterer Schenkel, hinteres Knie, Spreizung, Zehen] in Grad, Schenkel + nach vorn */
+  const vorn = {}, lq = n => gw[n].copy(G[n].quaternion).premultiply(gw[G[n].userData.e] || q2.identity()), GR = Math.PI / 180, EX = new THREE.Vector3(1, 0, 0), EY = new THREE.Vector3(0, 1, 0), EZ = new THREE.Vector3(0, 0, 1), yq = new THREE.Quaternion();
+  F.vornBein = (n, t) => vorn[n] ??= (F.kampf(n, t, 1), ['hips', 'thighL', 'thighR', 'shinL', 'shinR'].forEach(lq), kp[0].set(0, -1, 0).applyQuaternion(gw.thighL).z + kp[1].set(0, -1, 0).applyQuaternion(gw.shinL).z >= kp[2].set(0, -1, 0).applyQuaternion(gw.thighR).z + kp[3].set(0, -1, 0).applyQuaternion(gw.shinR).z ? 'L' : 'R');
+  F.schwebe = (p, w, v = 'L') => {
+    if (w <= .001) return; for (const n of ['hips', 'spine001', 'spine002']) lq(n); const gier = Math.max(-.6, Math.min(.6, Math.atan2(2 * (gw.hips.x * gw.hips.z + gw.hips.w * gw.hips.y), 1 - 2 * (gw.hips.x ** 2 + gw.hips.y ** 2)))) * .6; yq.setFromAxisAngle(EY, gier);
+    kq.copy(yq).multiply(q1.setFromAxisAngle(EX, p[0] * GR)); G.hips.quaternion.slerp(kq, w); q1.copy(G.hips.quaternion).invert(); G.spine001.quaternion.slerp(kq.copy(q1).multiply(gw.spine001), w * .6);
+    kr.copy(G.hips.quaternion).multiply(G.spine001.quaternion).invert(); G.spine002.quaternion.slerp(kq.copy(kr).multiply(gw.spine002), w);   // ab hier steht der Rumpf wieder wie im Clip
+    G.hips.position.y += (Math.max(G.hips.position.y, pos.hips.y + .02) - G.hips.position.y) * w; G.hips.position.x *= 1 - w * .5; G.hips.position.z += (Math.min(G.hips.position.z, .16) - G.hips.position.z) * w;
+    for (const s of ['L', 'R']) { const h = s === v ? 1 : 3, z = s === 'L' ? 1 : -1; kq.copy(yq).multiply(q1.setFromAxisAngle(EZ, z * p[5] * GR)).multiply(q2.setFromAxisAngle(EX, -p[h] * GR)); G['thigh' + s].quaternion.slerp(kr.copy(G.hips.quaternion).invert().multiply(kq), w); G['shin' + s].quaternion.slerp(q1.setFromAxisAngle(EX, p[h + 1] * GR), w); G['foot' + s].quaternion.slerp(q1.setFromAxisAngle(EX, p[6] * GR), w); }
+  };
   /** Stehende Füße an der Welt festhalten, solange sie den Boden berühren und die Figur sich nicht weit entfernt */
   const fest = { L: null, R: null }; F.stand = (boden, an) => {
     if (!an) { fest.L = fest.R = null; return; } root.updateMatrixWorld(true);

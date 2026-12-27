@@ -60,7 +60,7 @@ export const TECHNIK = [
 export const HAKEN = [
   { id: 'heran', name: 'Heranziehen', preis: 1, schrott: 6, text: 'Holt leichte Gegner vor deine Klinge. Sprengläufer gehen dort hoch, wo sie stehen' },
   { id: 'hin', name: 'Hinziehen', preis: 1, schrott: 10, vor: 'heran', text: 'Zu schwer zum Ziehen? Dann zieht die Kette dich hin. Auch an Bosse und Mechs' },
-  { id: 'hoch', name: 'Hochziehen', preis: 2, schrott: 14, vor: 'hin', text: 'Eisenringe mit Glutrand sind Hakenpunkte. Sie bringen dich in höhere Gebiete' },
+  { id: 'hoch', name: 'Hochziehen', preis: 1, schrott: 14, vor: 'hin', text: 'Eisenringe mit Glutrand sind Hakenpunkte. Sie bringen dich in höhere Gebiete' },
   { id: 'reiss', name: 'Schildreißer', preis: 1, schrott: 12, vor: 'heran', text: 'Reißt Schildträgern den Schild aus der Hand' },
   { id: 'luft', name: 'Luftfang', preis: 2, schrott: 16, vor: 'heran', text: 'In der Luft: Fängt hochgeschleuderte Gegner und reißt sie zu Boden' },
   { id: 'wirbel', name: 'Kettenwirbel', preis: 2, schrott: 20, vor: 'reiss', text: 'Hakentaste gleich noch einmal: Die Kette kreist und fegt alles ringsum weg' },
