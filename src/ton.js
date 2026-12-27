@@ -58,6 +58,11 @@ export const AU = {
     this.heart = this.play('heart', { loop: true, vol: 0, bus: 'amb' });
     const gust = () => { if (!this.c) return; this.play('wind', { vol: R(.05, .1), bus: 'amb', rate: R(.8, 1.05), fade: 1.2 }); setTimeout(gust, R(9000, 20000)); }; setTimeout(gust, 4000);
   },
+  /** Aufwind: tiefes Rauschen und ein pfeifender Zweiklang. nah 0 bis 1, drin = Solaris wird getragen */
+  windNah(nah, drin) { const c = this.c; if (!c || !this.nb || !this.bus.amb) return; if (!this.auf) { if (nah < .01) return;
+      const g = c.createGain(), pf = c.createGain(), bp = c.createBiquadFilter(), n = c.createBufferSource(); g.gain.value = 0; pf.gain.value = 0; n.buffer = this.nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .9; n.connect(bp); bp.connect(g); n.start();
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .31; lg.gain.value = 130; lfo.connect(lg); lg.connect(bp.frequency); lfo.start(); const o = [587.3, 880].map((f, i) => { const q = c.createOscillator(), v = c.createGain(); q.type = 'sine'; q.frequency.value = f; v.gain.value = i ? .35 : .6; lg.connect(q.detune); q.connect(v); v.connect(pf); q.start(); return q; }); pf.connect(g); g.connect(this.bus.amb); this.auf = { g, pf, bp, o }; }
+    const a = this.auf, t = c.currentTime; a.g.gain.setTargetAtTime(nah * nah * (drin ? .75 : .42), t, .25); a.pf.gain.setTargetAtTime(drin ? .16 : .07, t, .3); a.bp.frequency.setTargetAtTime(drin ? 900 : 420, t, .4); a.o[0].frequency.setTargetAtTime(drin ? 880 : 587.3, t, .5); a.o[1].frequency.setTargetAtTime(drin ? 1174.7 : 880, t, .5); },
   setLow(v) { if (this.heart) { const g = v ? .22 : 0; if (Math.abs(g - this.low) > .01) { this.heart.g.gain.setTargetAtTime(g, this.c.currentTime, .4); this.low = g; } } },
 
   // ---------- Musik ----------
@@ -149,6 +154,9 @@ export function sfx(n) {
     case 'boss': if (s) { a.play('dun', { vol: .26 }); a.play('dragon', { vol: .14, rate: .7, at: .6, lp: 1800 }); } break;
     case 'roar': if (s) a.play('roar', { vol: .18, rate: r(.7, .85), lp: 2000 }); break;
     case 'equip': if (s) { a.play('chain', { vol: .08, rate: r(1.1, 1.3), dur: .4 }); a.play('step', { vol: .06, rate: 1.4 }); } else a.noise(.1, 'bandpass', 1800, 900, .04); break;
+    case 'kette': if (s) { a.play('chain', { vol: .2, rate: r(1.35, 1.55), dur: .5 }); a.play('whoosh', { vol: .16, rate: 1.5 }); } else a.noise(.18, 'bandpass', 2600, 1200, .06); break;
+    case 'einrast': if (s) { a.play('clash', { vol: .2, rate: r(1.5, 1.7), dur: .5 }); a.play('chain', { vol: .12, rate: 1.8, dur: .25 }); } else a.tone(1900, 1500, .12, .04, 'triangle'); break;
+    case 'zug2': if (s) { a.play('chain', { vol: .22, rate: .95, dur: .7 }); a.play('whoosh', { vol: .2, rate: .9 }); } else a.noise(.3, 'bandpass', 1400, 2800, .06); break;
     case 'equipW': if (s) { a.play('whoosh', { vol: .12, rate: 1.3 }); a.play('clash', { vol: .1, rate: 1.9, dur: .5 }); } else a.tone(1600, 1580, .3, .02, 'triangle'); break;
     case 'salvage': if (s) { a.play('bone', { vol: .1, rate: 1.2 }); a.play('chain', { vol: .06, rate: .9, dur: .4 }); } else a.noise(.15, 'lowpass', 1500, 300, .06); break;
     case 'tick': a.tone(1400, 1380, .05, .012, 'triangle'); break;

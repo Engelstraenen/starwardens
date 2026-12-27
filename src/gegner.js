@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { punktlicht } from './licht.js';
 import { baueFigur } from './figur.js';
 import { MOVES, applyMove, moveWeight } from './schwung.js';
-import { hoehe } from './welt.js';
+import { hoehe, bodenBei } from './welt.js';
 import { TYPEN, UNIKATE, SCHLAEGE, waehle, reichweite, kleide } from './feinde.js';
 const V = () => new THREE.Vector3(), R = (a, b) => a + Math.random() * (b - a), z = V(), p = V(), q = V();
 const dreh = (a, b, m) => { let d = (b - a) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; return a + Math.max(-m, Math.min(m, d)); };
@@ -18,16 +18,16 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   const vorrat = [];
   function legionHolen() { const f = vorrat.pop(); if (f) { f.root.visible = true; return f; } const F = baueFigur('legion', { stoff: { roughness: .6, metalness: .2 } }); const s = new THREE.Mesh(new THREE.BoxGeometry(.012, .15, .02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2418).multiplyScalar(3) })); s.position.set(.03, .1, .115); F.G.head.add(s); for (const e of [1, -1]) { const f = new THREE.Mesh(finne, finneM); f.position.set(e * .2, .1, -.07); f.rotation.set(-.12, 0, -e * .3); f.castShadow = true; F.G.spine003.add(f); } F.sensor = s; scene.add(F.root); return F; }
   /** Kampfautomat setzen. o: { typ, unik, schwer, schuetze } */
-  G.legion = (x, zz, { schwer = false, schuetze = false, unik = null, typ = null } = {}) => {
+  G.legion = (x, zz, { schwer = false, schuetze = false, unik = null, typ = null, y = null } = {}) => {
     const U = unik && UNIKATE[unik]; typ = U?.typ || typ || (schwer ? 'schwer' : schuetze ? 'schuetze' : 'normal'); const T = TYPEN[typ], F = legionHolen(), gr = T.gr * (U ? 1.18 : 1), hp = T.hp * (U ? 3.4 : 1) * (G.haerte || 1); kleide(F, typ, U);
     const g = { art: 'legion', typ, name: U?.name || T.name, unik: U ? unik : null, eig: U?.eig || [], zw: !!T.zw, F, pos: F.root.position, v: V(), blick: 0, r: .45 * gr, hp, hpMax: hp, haltung: 0, z: 'an', t: 0, warte: R(.6, 2), tot: false, seite: Math.random() < .5 ? 1 : -1, schuetze: typ === 'schuetze', schwer: typ === 'schwer', fest: !!T.zw || !!U, zaeh: (T.zaeh || 1) * (U ? 1.8 : 1), sp: T.sp || 4.2, schild: (T.schild || 0) * (U ? 2 : 1), wut: 0, sogT: 4, gr, id: Math.random(), hoehe: 2 * gr };
-    F.root.scale.setScalar(gr); g.pos.set(x, hoehe(x, zz) + 5.5, zz); F.frisch(); F.sensor.visible = true; F.sensor.scale.set(1, 1, 1); F.spiel('Jump_Loop', { fade: 0 }); L.push(g); if (g.zw) G.zwboss = g; return g;
+    F.root.scale.setScalar(gr); g.steg = y; g.pos.set(x, (y ?? hoehe(x, zz)) + 5.5, zz); F.frisch(); F.sensor.visible = true; F.sensor.scale.set(1, 1, 1); F.spiel('Jump_Loop', { fade: 0 }); L.push(g); if (g.zw) G.zwboss = g; return g;
   };
   function angriffLegion(g, d) {
     const n = waehle(g, d), A = SCHLAEGE[n]; g.nahkampf = !g.nahkampf;
     Object.assign(g, { z: 'schlag', t: 0, getan: false, A, nr: 0, rot: !!A.rot, hieb: A.zeiten[0], dauer: A.dauer, anim: A.anim?.[Math.random() * (n === 'doppel' || A.takt ? 1 : A.anim.length) | 0], geschwungen: 0, gesprungen: false, ort: null });
     g.F.spiel(g.schuetze ? 'Pistol_Aim_Neutral' : 'Sword_Idle', { fade: .1 }); g.F.sensor.scale.set(3, 1.6, 1); ton(g.zw && A.rot ? 'danger' : 'warn');
-    if (A.sprung) { g.ort = held.pos.clone(); const l = q.copy(g.ort).sub(g.pos).setY(0).length(), m = Math.min(1, 11 / Math.max(.1, l)); g.ort.copy(g.pos).addScaledVector(q, m); g.ort.y = hoehe(g.ort.x, g.ort.z); FX.warnung(g.ort, A.kreis, g.hieb); } else if (A.kreis) g.warnung = FX.warnung(g.pos.clone(), A.kreis, g.hieb);
+    if (A.sprung) { g.ort = held.pos.clone(); const l = q.copy(g.ort).sub(g.pos).setY(0).length(), m = Math.min(1, 11 / Math.max(.1, l)); g.ort.copy(g.pos).addScaledVector(q, m); g.ort.y = bodenBei(g.ort.x, g.ort.z, g.pos.y); FX.warnung(g.ort, A.kreis, g.hieb); } else if (A.kreis) g.warnung = FX.warnung(g.pos.clone(), A.kreis, g.hieb);
   }
   /** Explosion: trifft Solaris und jeden Automaten im Umkreis */
   function explodiere(g, r = 4.4) {
@@ -44,10 +44,11 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   }
   function panzerWeg(g) { g.panzer = 0; g.z = 'taumel'; g.t = 0; g.lang = 6; g.zerlegt = false; g.brueche++; kette.visible = false; FX.stopp(.16); FX.stoss(1); FX.truemmer(q.copy(g.pos).setY(g.pos.y + g.hoehe * .55), 46, 4, 0x3c342c, 12); FX.funken(q, 120, null, 18); FX.licht(q, 0xffa050, 400, .5); ton('break'); ton('slam'); G.beiBruch?.(g); }
   held.toete = g => { if (!g.fest) return stirb(g, null); const n = g.hpMax * (g.zw ? .16 : .45); g.hp -= n; G.beiZahl?.(p.copy(g.pos).setY(g.pos.y + 2), Math.round(n), true); if (g.hp <= 0) return stirb(g, null); g.z = 'treffer'; g.t = 0; g.lang = 1.2; g.haltung = 0; g.v.copy(g.pos).sub(held.pos).setY(0).normalize().multiplyScalar(10); g.F.spiel('Hit_Chest', { einmal: true, fade: .05, neu: true }); };
+  held.beiSchildriss = g => { g.schild = .01; schildWeg(g); g.lang = 1.6; g.v.copy(held.pos).sub(g.pos).setY(0).normalize().multiplyScalar(6); };
   held.stich = (g, n) => { if (g.tot) return; g.hp -= n; G.beiZahl?.(p.copy(held.pos).setY(held.pos.y + 1.6), Math.round(n), true); if (g.hp <= 0) stirb(g); };
   function legion(g, dt, spieler, token) {
     const F = g.F; g.t += dt; z.copy(spieler).sub(g.pos); const dy = z.y; z.y = 0; const d = z.length(), a = Math.atan2(z.x, z.z); z.normalize();
-    const b = hoehe(g.pos.x, g.pos.z), eile = (g.wut > 0 ? 1.5 : 1) * (g.p2 ? 1.35 : 1) * (g.eig.includes('rasend') ? 1.6 : 1); g.wut -= dt;
+    const b = bodenBei(g.pos.x, g.pos.z, g.pos.y), eile = (g.wut > 0 ? 1.5 : 1) * (g.p2 ? 1.35 : 1) * (g.eig.includes('rasend') ? 1.6 : 1); g.wut -= dt;
     if (g.zw && !g.p2 && !g.tot && g.hp < g.hpMax * .5 && (g.z === 'steh' || g.z === 'schlag')) { g.p2 = true; g.z = 'steh'; g.t = 0; g.warte = 1; kette.visible = false; FX.welle(g.pos, 10, .7); FX.staub(g.pos, 14, 2); FX.stoss(.8); ton('roar'); G.beiPhase?.(g); }
     if (g.eig.includes('sog') && !g.tot && g.z === 'steh' && (g.sogT -= dt) <= 0 && d < 16) { g.sogT = 8; ton('zap'); FX.welle(g.pos, 13, .6); if (d > 3) held.v.addScaledVector(z, -15); g.warte = .25; }
     if (g.z === 'an') { g.v.y -= 20 * dt; g.pos.y += g.v.y * dt; if (g.pos.y <= b) { g.pos.y = b; g.v.set(0, 0, 0); FX.staub(g.pos, 8, 1.2); FX.welle(g.pos, 2.4, .4); ton('step'); F.spiel('Jump_Land', { einmal: true, fade: .05 }); g.z = 'steh'; g.t = 0; } }
@@ -74,7 +75,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
           else if (A.zug) { ton('throw'); if (d < A.zug && diff(g.blick, a) < .3 && Math.abs(dy) < 3) { const e = held.nimm(A.s * Math.sqrt(G.haerte || 1), g.pos, { g }); if (e === 'treffer') { held.v.copy(z).multiplyScalar(-Math.min(24, d * 2.4)); held.v.y = 4; g.warte = .1; } else if (e === 'parade') wanke(g, 1.4, 70); } }
           else {
             ton(g.zw ? 'swingH' : 'swing'); if (A.kreis) { FX.welle(g.pos, A.kreis * 1.2, .5); FX.staub(g.pos, 14, 1.6); FX.stoss(.5); ton('slam'); }
-            if (A.kreis ? d < A.kreis && dy < .8 : d < (A.r || 2.1) * g.gr && Math.abs(dy) < 1.6 && diff(g.blick, a) < .9) {
+            if (A.kreis ? d < A.kreis && dy < .8 && dy > -2 : d < (A.r || 2.1) * g.gr && Math.abs(dy) < 1.6 && diff(g.blick, a) < .9) {
               const e = held.nimm(A.s * Math.sqrt(G.haerte || 1) * (g.wut > 0 ? 1.25 : 1), g.pos, { g, art: g.rot ? 'rot' : '', schwer: g.rot });
               if (e === 'parade') { g.v.addScaledVector(z, -4); wanke(g, 1.5, 58); } else if (e === 'geist') wanke(g, 1, 24); else if (e === 'schild') { g.v.addScaledVector(z, -6); wanke(g, .8, 12); }
             }
@@ -89,7 +90,9 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
         if (g.warte <= 0 && (g.schuetze ? d < 18 : g.zw || g.typ === 'spreng' || (g.typ === 'trommel' && L.some(o => o !== g && !o.tot)) ? d < reichweite[g.typ] : token(g) && (d < (reichweite[g.typ] === 24 ? 2.6 : reichweite[g.typ]) || (g.typ === 'normal' && d > 3.4 && d < 6 && Math.random() < dt * .8)))) angriffLegion(g, d);
         if (g.z !== 'schlag') { const l = Math.hypot(g.v.x, g.v.z) / g.gr; if (l < .3 && g.schuetze) F.spiel('Pistol_Idle_Loop'); else F.lauf(l, dt, g.v.x * Math.sin(g.blick) + g.v.z * Math.cos(g.blick) < -.3); }
       }
-      const k = 1 - Math.exp(-dt * (g.z === 'treffer' || g.z === 'tot' ? 4 : 10)); g.v.x += (vx - g.v.x) * k; g.v.z += (vz - g.v.z) * k; const x0 = g.pos.x, z0 = g.pos.z; g.pos.addScaledVector(g.v, dt); { const s = Math.hypot(g.v.x, g.v.z); if (s > 5 && welt.basalt.rammt(g.pos, g.v)) { q.copy(g.v).setY(0).normalize(); g.v.multiplyScalar(.35); if (!g.tot) { g.hp -= 45; g.haltung += 30; if (g.hp <= 0) stirb(g, q.clone()); } } } welt.stoss(g.pos, .4); welt.wand?.(g.pos, x0, z0); const b2 = hoehe(g.pos.x, g.pos.z); if (g.pos.y < b2) { if (g.luft) { g.luft = false; FX.staub(g.pos, 9, .7, undefined, .5, .5); FX.stoss(.12); g.lang = .85; g.t = 0; } g.pos.y = b2; g.v.y = 0; }
+      const k = 1 - Math.exp(-dt * (g.z === 'treffer' || g.z === 'tot' ? 4 : 10)); g.v.x += (vx - g.v.x) * k; g.v.z += (vz - g.v.z) * k; const x0 = g.pos.x, z0 = g.pos.z; g.pos.addScaledVector(g.v, dt); { const s = Math.hypot(g.v.x, g.v.z); if (s > 5 && welt.basalt.rammt(g.pos, g.v)) { q.copy(g.v).setY(0).normalize(); g.v.multiplyScalar(.35); if (!g.tot) { g.hp -= 45; g.haltung += 30; if (g.hp <= 0) stirb(g, q.clone()); } } } welt.stoss(g.pos, .4); welt.wand?.(g.pos, x0, z0); let b2 = bodenBei(g.pos.x, g.pos.z, g.pos.y);
+      if (g.steg != null && b2 < g.steg - 1 && !g.stuerzt) { if (g.fest || g.z === 'steh' || g.z === 'schlag') { g.pos.x = x0; g.pos.z = z0; g.v.x = g.v.z = 0; b2 = bodenBei(x0, z0, g.pos.y); } else if (g.pos.y < g.steg - 1.5) { g.stuerzt = true; G.beiSturz?.(g); } }   // vom Steg gestoßen
+      if (g.pos.y < b2) { if (g.stuerzt && !g.tot) { FX.staub(g.pos, 14, 1.6); FX.stoss(.4); ton('slam'); stirb(g, null); } if (g.luft) { g.luft = false; FX.staub(g.pos, 9, .7, undefined, .5, .5); FX.stoss(.12); g.lang = .85; g.t = 0; } g.pos.y = b2; g.v.y = 0; }
     }
     const w = p.copy(g.pos).distanceTo(spieler), gdt = dt; let gdreh = 0; g.pause = (g.pause || 0) + dt; F.weit(w > 17); if (w < 32 || g.pause > (w < 60 ? .03 : .06)) { dt = g.pause; g.pause = 0; F.root.updateMatrixWorld(true); F.update(dt); g.hs = ''; const A = g.z === 'schlag' && g.A?.moves ? g.A : null;
       if (A) { let i = g.getan ? A.zeiten.length - 1 : g.nr; if (i > 0 && !g.getan && g.t < A.zeiten[i - 1] + .22) i--; const T = A.zeiten[i], n = A.moves[i], M = MOVES[n], vorl = Math.min(.75, T - (A.zeiten[i - 1] || 0)), u = g.t < T ? M.hit * (1 - (T - g.t) / vorl) : M.hit + (g.t - T) / .7 * (1 - M.hit); if (A.dreht && u > 0) gdreh = Math.min(1, u) * 6.283; if (u > 0 && u < 1) { F.root.updateMatrixWorld(true); applyMove({ root: F.rig, B: F.B }, n, u, 1, null); g.hs = n + i; } }
@@ -97,7 +100,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
       F.folge(); F.glatt(dt, g.id + g.hs, g.hs ? .2 : undefined); F.schwer(dt, g.blick, g.v.x, g.v.z, { neig: g.z === 'steh' || g.z === 'schlag' ? 1 : 0, extra: gdreh, w: 14 });
       // Hochgeschleudert: der Körper kippt rücklings, Arme und Beine hängen nach, danach schlägt er auf und rappelt sich hoch
       const kz = g.luft && !g.tot ? 1 : g.z === 'treffer' && g.kipp > .3 && g.t < g.lang * .55 ? 1 : 0; g.kipp = (g.kipp || 0) + (kz - (g.kipp || 0)) * (1 - Math.exp(-dt * (g.luft ? 9 : kz ? 14 : 7)));
-      if (g.kipp > .01) { const k = g.kipp, sw = Math.sin(g.id * 2.1 + g.t0 * 7) * (g.luft ? 1 : .2), nahB = 1 - Math.min(1, Math.max(0, g.pos.y - hoehe(g.pos.x, g.pos.z)) / 1.2), bieg = (b, x, z = 0) => { const B = F.G[b]; if (B) B.quaternion.premultiply(rq.setFromAxisAngle(ra.set(1, 0, 0), x * k)).premultiply(rq.setFromAxisAngle(ra.set(0, 0, 1), z * k)); }; const hang = 1 - nahB * .8;
+      if (g.kipp > .01) { const k = g.kipp, sw = Math.sin(g.id * 2.1 + g.t0 * 7) * (g.luft ? 1 : .2), nahB = 1 - Math.min(1, Math.max(0, g.pos.y - bodenBei(g.pos.x, g.pos.z, g.pos.y)) / 1.2), bieg = (b, x, z = 0) => { const B = F.G[b]; if (B) B.quaternion.premultiply(rq.setFromAxisAngle(ra.set(1, 0, 0), x * k)).premultiply(rq.setFromAxisAngle(ra.set(0, 0, 1), z * k)); }; const hang = 1 - nahB * .8;
         bieg('hips', -1.42, .22 * sw * hang); F.G.hips.position.y -= .72 * k * nahB * (F.G.hips.position.y / 1); bieg('spine002', -.22 * hang); bieg('neck', -.35 * hang); bieg('thighL', (.55 + .3 * sw) * hang - .2, .12); bieg('thighR', (.2 - .3 * sw) * hang - .1, -.16); bieg('shinL', .7 * hang + .25); bieg('shinR', 1 * hang + .35); bieg('upper_armL', (.8 - .3 * sw) * hang, .55); bieg('upper_armR', (.6 + .35 * sw) * hang, -.65); }
       if (g.ruck > .01) {   // Oberkörper wird in Schlagrichtung weggerissen und federt zurück
         const c = Math.cos(-g.blick), si = Math.sin(-g.blick), lx = g.rz.x * c + g.rz.z * si, lz = -g.rz.x * si + g.rz.z * c, a = g.ruck * .62; ra.set(lz, 0, -lx); for (const [b, m] of [['spine001', .3], ['spine002', .35], ['spine003', .35], ['head', -.55]]) F.G[b]?.quaternion.premultiply(rq.setFromAxisAngle(ra, a * m)); g.ruck *= Math.exp(-dt * 7.5); } else g.ruck = 0; }
@@ -124,7 +127,7 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
     } else if (g.z === 'schlag') {
       const x = g.x; g.blick = dreh(g.blick, Math.atan2(g.ort.x - g.pos.x, g.ort.z - g.pos.z), dt * wend * 1.4); haltung = [x.n, g.t / g.dauer]; F.G.handR.getWorldPosition(p);
       if (x.haken) { const u = (g.t - x.warn * .72) / (x.warn * .28); if (u > 0) { q.lerpVectors(p, g.ort, Math.min(1, u)); if (g.t > g.dauer * .75) { const r = 1 - (g.t - g.dauer * .75) / (g.dauer * .25); q.lerpVectors(p, g.ort, Math.max(0, r)); } zeichneKette(p, q, Math.min(1, u)); } }
-      if (!g.getan && g.t >= x.warn) { g.getan = true; ton('slam'); FX.stoss(Math.max(.3, 1.3 - d * .025)); for (const o of g.orte) { welt.basalt.schlag(o, x.r, null, 9, true); FX.welle(o, x.r * 1.3, .6); FX.staub(o, x.haken ? 7 : 16, x.r * .32); FX.truemmer(o, 10, 1.6, 0x5a4a3c, 8); FX.funken(o, 26, null, 11); const e = q.copy(spieler).sub(o); const hy = e.y; e.y = 0; if (e.length() < x.r && hy < 3.2) { const res = held.nimm(x.s * 1.3 * Math.sqrt(G.haerte || 1), g.pos, { schwer: true, g, art: g.rot ? 'rot' : '' }); if (res === 'parade') { FX.stoss(.9); if (g.panzer > 0) { g.panzer -= g.panzerMax * .16; if (g.panzer <= 0) panzerWeg(g); } else g.hp = Math.max(1, g.hp - g.hpMax * .03); } if (x.haken && res === 'treffer') held.v.addScaledVector(z.normalize(), -16); } }
+      if (!g.getan && g.t >= x.warn) { g.getan = true; ton('slam'); FX.stoss(Math.max(.3, 1.3 - d * .025)); for (const o of g.orte) { welt.basalt.schlag(o, x.r, null, 9, true); FX.welle(o, x.r * 1.3, .6); FX.staub(o, x.haken ? 7 : 16, x.r * .32); FX.truemmer(o, 10, 1.6, 0x5a4a3c, 8); FX.funken(o, 26, null, 11); const e = q.copy(spieler).sub(o); const hy = e.y; e.y = 0; if (e.length() < x.r && hy < 2.2) { const res = held.nimm(x.s * 1.3 * Math.sqrt(G.haerte || 1), g.pos, { schwer: true, g, art: g.rot ? 'rot' : '' }); if (res === 'parade') { FX.stoss(.9); if (g.panzer > 0) { g.panzer -= g.panzerMax * .16; if (g.panzer <= 0) panzerWeg(g); } else g.hp = Math.max(1, g.hp - g.hpMax * .03); } if (x.haken && res === 'treffer') held.v.addScaledVector(z.normalize(), -16); } }
         if (x.ring) g.ringe = [{ t: 0, o: g.ort.clone() }]; }
       if (g.z === 'schlag' && g.t > g.dauer) { g.z = 'warte'; g.t = 0; g.warte = g.typ === 'jack' ? R(.35, .95) : R(1.1, 2); kette.visible = false; }
     } else if (g.z === 'taumel') { haltung = null; if (g.t > g.lang) { g.z = 'warte'; g.t = 0; g.warte = .8; if (!g.panzer) { g.panzer = g.panzerMax * .7; g.panzerMax = g.panzer; } } }
@@ -146,8 +149,16 @@ export function baueGegner({ scene, FX, ton, welt, held }) {
   }
   /** Läuft in Echtzeit, auch im Trefferstopp: Blitz klingt ab, getroffene Körper zittern */
   G.echt = (dt, steht) => { for (const g of L) { if (g.blitzT > 0) { g.blitzT -= dt; g.F.blitz.value = g.blitzK * Math.min(1, Math.max(0, g.blitzT / .03)); } else if (g.F.blitz.value) g.F.blitz.value = 0; if (FX.durch === g.F) g.F.blitz.value = 2; const h = g.F.G.hips.parent; if (g.ruck > .01) { const a = steht ? g.ruck * .055 : 0; if (g.art === 'mech' && !steht) g.ruck *= Math.exp(-dt * 7.5); h.position.set(Math.sin(performance.now() * .11) * a, 0, Math.cos(performance.now() * .13) * a); } else if (h.position.x) h.position.set(0, 0, 0); } };
+  /** Reicht der Treffer wirklich bis zum Körper? d Abstand zur Körperoberfläche, u und h Unter- und Oberkante des Körpers über dem Ursprung.
+      Klinge: ihr gemessener Weg, nach oben hin kürzer. Druckwelle: nur am Boden. Alles andere (Explosion, Kunst): niedrige Glocke. */
+  const reicht = (o, g, d, y) => {
+    const u = y + (g.luft ? .35 : 0), h = y + (g.art === 'mech' ? g.hoehe : g.luft ? 1.45 : 1.9 * g.gr); if (o.nur) return true;
+    if (!o.klinge) return d <= o.r && u < (o.hoch ?? 2.3) && h > -(o.hoch ?? 1.2);
+    const [w, tief, hoch] = o.klinge, rand = g.art === 'mech' ? .9 : .4; if (o.bebt && d <= o.r && !g.luft && Math.abs(y) < 1.2) return true;
+    if (h < tief - .2 || u > hoch + .2) return false; const s = Math.max(0, u - 1.4) / Math.max(.4, hoch + .2 - 1.4); return d <= (w + rand) * Math.sqrt(Math.max(0, 1 - s * s));
+  };
   G.treffer = o => {
-    let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer' || g.z === 'puppe' || (o.nur && o.nur !== g) || (o.einmal && g.einmal === o.einmal)) continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = o.nur ? 0 : e - g.r; if (d > o.r || (g.art === 'legion' && Math.abs(dy) > (g.luft ? 5 : 3.2))) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++; if (o.einmal) g.einmal = o.einmal; if (o.fern) z.copy(g.pos).sub(held.pos).setY(0).normalize();
+    let n = 0; for (const g of L) { if (g.tot || g.unverwundbar || g.z === 'an' || g.z === 'opfer' || g.z === 'puppe' || (o.nur && o.nur !== g) || (o.einmal && g.einmal === o.einmal)) continue; z.copy(g.pos).sub(o.pos); const dy = z.y; z.y = 0; const e = z.length(), d = o.nur ? 0 : e - g.r; if (!reicht(o, g, d, dy)) continue; if (!o.rundum && e > g.r + .5 && diff(o.richtung ?? held.blick, Math.atan2(z.x, z.z)) > (o.winkel || 1)) continue; if (e > .01) z.multiplyScalar(1 / e); n++; if (o.einmal) g.einmal = o.einmal; if (o.fern) z.copy(g.pos).sub(held.pos).setY(0).normalize();
       const krit = o.krit || Math.random() < .1 + (held.wert?.('krit') || 0); let s = o.schaden * (krit ? 1.6 : 1) * (held.hat('jaeger') && (g.luft || g.z === 'gebrochen' || diff(g.blick, Math.atan2(g.pos.x - held.pos.x, g.pos.z - held.pos.z)) < 1.1) ? 1.5 : 1) * R(.92, 1.08); p.copy(g.pos).addScaledVector(z, -g.r * .85); p.y = Math.max(o.pos.y + 1.15, g.pos.y + .9);
       if (g.art === 'legion' && g.eig.includes('gepanzert')) s *= .65;
       if (g.schild > 0 && !g.luft && (g.z === 'steh' || g.z === 'schlag') && diff(g.blick, Math.atan2(held.pos.x - g.pos.x, held.pos.z - g.pos.z)) < 1.05) {   // Schild vorn: schwere Hiebe, Bruch und Panzerschaden zerschlagen ihn

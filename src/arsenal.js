@@ -42,6 +42,10 @@ export const TECHNIK = [
   T('lawine', 'DSS', 'Lawine', 3, 'Zwei Sprunghiebe mit Bodenriss', { seq: 'ueberkopf:44!> axt:70!*', ende: true }),
   // nach der Parade
   T('rache', 'PS', 'Racheschnitt', 2, 'Schwerer Hieb nach der Parade', { n: 'fallbeil', s: 96, r: 3.8, w: 1.3, schwer: true, bruch: 70 }),
+  // nach dem Kettenhaken
+  T('hakenhieb', 'HL', 'Anreißen', 1, 'Haken, dann hoch damit', { n: 'aufwaerts', s: 48, r: 3.7, w: 1.4, heb: 9.5, bruch: 24 }),
+  T('hakenfall', 'HS', 'Ankerschlag', 2, 'Haken, dann mit vollem Gewicht hinein', { seq: 'ramme:40> axt:78!*', bruch: 55 }),
+  T('hakentanz', 'HLS', 'Galgenfrist', 3, 'Anreißen, nachspringen, zu Boden schlagen', { seq: 'aufwaerts:30^ ueberkopf:96!*', ende: true }),
   T('antwort', 'PLL', 'Doppelte Antwort', 2, 'Zweiter Konter gegen den Nächsten', 'konter:52>~'),
   T('urteil', 'PLS', 'Urteil der Wache', 3, 'Konter, Anheben, Niederschlag', { seq: 'aufwaerts:40^ axt:80!*', ende: true }),
   // nach dem Ladehieb
@@ -51,6 +55,15 @@ export const TECHNIK = [
   T('luftwirbel', 'LLL', 'Luftwirbel', 1, 'Hält Gegner in der Luft', { luft: true, n: 'wirbel', s: 38, r: 3.6, w: 3.2, mehr: 2, lang: 1 }),
   T('fallbeil', 'LS', 'Fallbeil', 2, 'Nagelt den Gegner an den Boden', { luft: true, sturz: 1.5 }),
   T('meteor', 'LLS', 'Meteorhieb', 3, 'Sturz mit großer Druckwelle', { luft: true, sturz: 2.3 }),
+];
+/** Ausbau des Kettenhakens: Lernpunkte und Schrott, vor = nötige Vorstufe */
+export const HAKEN = [
+  { id: 'heran', name: 'Heranziehen', preis: 1, schrott: 6, text: 'Holt leichte Gegner vor deine Klinge. Sprengläufer gehen dort hoch, wo sie stehen' },
+  { id: 'hin', name: 'Hinziehen', preis: 1, schrott: 10, vor: 'heran', text: 'Zu schwer zum Ziehen? Dann zieht die Kette dich hin. Auch an Bosse und Mechs' },
+  { id: 'hoch', name: 'Hochziehen', preis: 2, schrott: 14, vor: 'hin', text: 'Eisenringe mit Glutrand sind Hakenpunkte. Sie bringen dich in höhere Gebiete' },
+  { id: 'reiss', name: 'Schildreißer', preis: 1, schrott: 12, vor: 'heran', text: 'Reißt Schildträgern den Schild aus der Hand' },
+  { id: 'luft', name: 'Luftfang', preis: 2, schrott: 16, vor: 'heran', text: 'In der Luft: Fängt hochgeschleuderte Gegner und reißt sie zu Boden' },
+  { id: 'wirbel', name: 'Kettenwirbel', preis: 2, schrott: 20, vor: 'reiss', text: 'Hakentaste gleich noch einmal: Die Kette kreist und fegt alles ringsum weg' },
 ];
 const K = (id, name, kurz, preis, text, pause) => ({ id, name, kurz, preis, text, pause });
 export const KUNST = [

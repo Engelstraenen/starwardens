@@ -50,6 +50,10 @@ export const MOVES = {
   schraube: { dur: .56, hit: .46, two: true, k: [[0, G], [.22, { h: [30, 30, .4], b: [-20, 10], tw: 50, ln: -4 }], [.46, { h: [-4, -4, 1.08], b: [0, -4], tw: -14, ln: 36 }], [.72, { h: [-6, -6, 1.08], b: [-2, -4], tw: -16, ln: 34 }], [1, G]] },
   fallbeil: { dur: .7, hit: .5, two: true, k: [[0, G], [.26, { h: [40, 82, .82], b: [150, 60], tw: 30, ln: -20 }], [.36, { h: [30, 86, .84], b: [140, 66], tw: 26, ln: -22 }], [.5, { h: [-14, -24, 1.05], b: [-10, -40], tw: -14, ln: 38 }], [.76, { h: [-16, -36, .96], b: [-10, -58], tw: -14, ln: 40 }], [1, G]] },
   knauf: { dur: .42, hit: .42, two: true, k: [[0, G], [.22, { h: [-60, 16, .3], b: [160, 20], tw: -40, ln: -6 }], [.42, { h: [2, 14, 1], b: [172, 24], tw: 26, ln: 22 }], [.64, { h: [4, 14, .98], b: [172, 24], tw: 26, ln: 20 }], [1, G]] },
+  // Kettenhaken: aufrecht, linker Arm holt über die Schulter aus, schnellt vor und reißt dann zurück
+  kwurf: { dur: .62, hit: .2, k: [[0, { h: [-62, -30, .55], b: [-120, -30], tw: 0, ln: 0, l: [95, 10, .6] }], [.12, { h: [-60, -28, .6], b: [-118, -28], tw: 34, ln: -6, l: [128, 46, .75] }], [.26, { h: [-88, -24, .75], b: [-136, -20], tw: -30, ln: 3, l: [4, 8, 1.06] }], [.52, { h: [-88, -24, .75], b: [-136, -20], tw: -26, ln: 1, l: [6, 6, 1.02] }], [.78, { h: [-60, -18, .6], b: [-110, -10], tw: 30, ln: -7, l: [84, 4, .5] }], [1, { h: [-40, -20, .5], b: [-60, 10], tw: 0, ln: 0, l: [75, -18, .6] }]] },
+  // hängt am Seilzug: linker Arm nach oben vorn gestreckt, Schwert nach hinten
+  kzug: { dur: 1, hit: 9, k: [[0, { h: [-120, -34, .85], b: [-160, -34], tw: -26, ln: -4, l: [6, 52, 1.1] }], [1, { h: [-120, -34, .85], b: [-160, -34], tw: -26, ln: -4, l: [6, 52, 1.1] }]] },
   wurf: { dur: .6, hit: .3, k: [[0, G], [.2, { h: [100, 20, .6], b: [150, 10], tw: 54, ln: 0 }], [.36, { h: [-40, 10, 1], b: [-60, 4], tw: -24, ln: 14 }], [.7, { h: [-90, 14, .9], b: [-120, 10], tw: -46, ln: 10 }], [1, G]] },
   schuss: { dur: 1, hit: 9, l: [2, 2, .98], k: [[0, { h: [-70, -40, .55], b: [-40, -30], tw: -16, ln: 4 }], [1, { h: [-70, -40, .55], b: [-40, -30], tw: -16, ln: 4 }]] },
   schild: { dur: 1, hit: 9, k: [[0, G], [.3, { h: [-50, -20, .4], b: [-20, 60], tw: 24, ln: 12 }], [1, { h: [-50, -20, .4], b: [-20, 60], tw: 24, ln: 12 }]] },
@@ -71,6 +75,7 @@ const FW = {
   spin: [[0, { rel: 1 }], [.2, { hd: .12, rel: 1 }], [.5, { hd: .18, L: [.08, .1, .1], rel: 1 }], [.8, { hd: .14, rel: 1 }], [1, { rel: 1 }]],
   exec: [[0, {}], [.35, { hd: -.06, L: [.04, .1, .12] }], [.55, { L: [.12, .45, 0], R: [0, -.18, 0], hd: .34, hf: .16 }], [.8, { L: [.12, .45, 0], R: [0, -.18, 0], hd: .34, hf: .16, rel: .2 }], [1, { L: [.12, .45, 0], rel: 1 }]],
 };
+FW.kwurf = [[0, {}], [.12, { hy: 16, hd: .02 }], [.26, { L: [.06, .34, 0], hd: .07, hf: .1, hy: -14 }], [.55, { L: [.06, .34, 0], hd: .07, hf: .08, hy: -12, rel: .2 }], [.78, { L: [.06, .34, 0], hd: .06, hy: 12, rel: .5 }], [1, { L: [.06, .34, 0], rel: 1 }]];
 FW.kreuz1 = FW.halbmond = FW.knauf = FW.slash1; FW.kreuz2 = FW.halbmond2 = FW.slash2; FW.schraube = FW.thrust; FW.fallbeil = FW.slash3; FW.vorstoss = FW.durchstoss = FW.thrust; FW.rueckhand = FW.konter = FW.slash2; FW.wirbel = FW.spin; FW.voll1 = FW.voll3 = FW.exec; FW.voll2 = FW.slash3; FW.sweep = FW.slash1; FW.ueberkopf = FW.slash3; FW.aufwaerts = FW.slash2;
 function sampleFW(k, t) {
   let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++;
@@ -119,7 +124,7 @@ function sample(m, t) {
   const K = m.k; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
   const [t0, A] = K[i], [t1, B] = K[i + 1]; const s = ease(Math.min(1, Math.max(0, (t - t0) / (t1 - t0))));
   const L = (x, y) => x + (y - x) * s;
-  return { h: [L(A.h[0], B.h[0]), L(A.h[1], B.h[1]), L(A.h[2], B.h[2])], b: [L(A.b[0], B.b[0]), L(A.b[1], B.b[1])], tw: L(A.tw ?? 0, B.tw ?? 0), ln: L(A.ln ?? 0, B.ln ?? 0) };
+  return { h: [L(A.h[0], B.h[0]), L(A.h[1], B.h[1]), L(A.h[2], B.h[2])], b: [L(A.b[0], B.b[0]), L(A.b[1], B.b[1])], tw: L(A.tw ?? 0, B.tw ?? 0), ln: L(A.ln ?? 0, B.ln ?? 0), l: A.l && B.l ? A.l.map((x, i) => L(x, B.l[i])) : m.l };
 }
 
 // ---------- Anwenden (nach mixer.update aufrufen) ----------
@@ -160,8 +165,8 @@ export function applyMove(A, name, t, w = 1, ctx = null) {
   B.handR.getWorldQuaternion(tmpQ); a4.set(1, 0, 0).applyQuaternion(tmpQ);
   rotWorld(B.handR, new THREE.Quaternion().setFromUnitVectors(a4, bd));
   // zweite Hand am Griff
-  if (!m.two && B.uarmL) { const la = m.l ? m.l[0] : Math.max(25, Math.min(135, 70 - P.h[0] * .55)), le = m.l ? m.l[1] : -18 + Math.max(0, P.h[1]) * .3 - P.ln * .4;
-    const lt = B.chest.getWorldPosition(V()); lt.y += .05 * sc; lt.addScaledVector(sph(la, le, V()).applyQuaternion(rq), (m.l ? .22 + m.l[2] * .48 : .55) * sc);
+  if (!m.two && B.uarmL) { const la = P.l ? P.l[0] : Math.max(25, Math.min(135, 70 - P.h[0] * .55)), le = P.l ? P.l[1] : -18 + Math.max(0, P.h[1]) * .3 - P.ln * .4;
+    const lt = B.chest.getWorldPosition(V()); lt.y += .05 * sc; lt.addScaledVector(sph(la, le, V()).applyQuaternion(rq), (P.l ? .22 + P.l[2] * .48 : .55) * sc);
     ik(B.uarmL, B.farmL, B.handL, lt, new THREE.Vector3(.6, -.6, -.5).applyQuaternion(rq)); }
   if (m.two) { const hp = B.handR.getWorldPosition(V()).addScaledVector(bd, -.1 * sc); ik(B.uarmL, B.farmL, B.handL, hp, new THREE.Vector3(.7, -.6, -.3).applyQuaternion(rq)); }
   // Beine: Füße auf ihre Ziele setzen (verankert in der Welt, bis 'rel' sie zurück zum Körper holt)

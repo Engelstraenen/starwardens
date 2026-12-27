@@ -103,3 +103,10 @@ body.lehrt :is(.auftrag,.hinweis,.ziel){visibility:hidden}.touchfeld button.zeig
 .tafel p.gabe{display:grid;gap:12px;justify-items:center;max-width:42ch}.tafel p.gabe small{order:-1;font-size:15px;color:var(--kupfer)}.tafel p.gabe b{font-weight:600;color:#fff}
 .tafel:has(.ziele:not(.wertung)) h2{order:-2}.tafel:has(.ziele:not(.wertung)) .wahl{order:-1}
 .tafel{align-content:safe center;overflow-y:auto;overscroll-behavior:contain}
+
+/* Kettenhaken */
+.anker{position:absolute;z-index:2;left:0;top:0;opacity:0;transition:opacity .15s;color:#d8d0c4}.anker.an{opacity:.62}.anker i{position:absolute;width:46px;height:46px;margin:-23px;padding:10px;border-radius:50%;background:rgba(12,10,9,.72);box-shadow:inset 0 0 0 2px rgba(216,208,196,.55)}.anker .sym{width:100%;height:100%;display:block}.anker span{position:absolute;top:28px;transform:translateX(-50%);white-space:nowrap;font-size:16px;text-shadow:0 1px 4px #000}.anker.frei{opacity:1;color:#fff0d2}.anker.frei i{background:radial-gradient(circle at 50% 30%,#e0953f,rgba(60,30,12,.92) 76%);box-shadow:inset 0 0 0 2px #ffe0a8,0 0 18px rgba(255,180,90,.75);animation:ankerpuls 1s ease-in-out infinite}@keyframes ankerpuls{50%{box-shadow:inset 0 0 0 2px #fff,0 0 28px rgba(255,200,120,1)}}@media (prefers-reduced-motion:reduce){.anker.frei i{animation:none}}
+.hakenplatz,.touchfeld .k15{display:none!important}body.hakt .hakenplatz{display:flex!important}body.hakt .touchfeld .k15{display:grid!important}.k15{--x:170px;--y:98px}.touchfeld .k15{--g:196,150,96;--f:#ffeed2}.touchfeld .k15.frei{--g:240,170,80;box-shadow:0 0 0 2px #ffe0a8,0 0 18px rgba(255,180,90,.8)}@media (max-height:500px){.k15{--x:130px;--y:160px}}
+.techniken[data-reiter=haken] li{grid-template-columns:78px minmax(0,1fr) auto}.hz.h{--g:196,150,96;--f:#ffeed2}[data-reiter][hidden]{display:none}
+@media (max-width:380px){.touchfeld .k15{--x:158px;--y:106px}}
+body.touch .hakenplatz{display:none!important}

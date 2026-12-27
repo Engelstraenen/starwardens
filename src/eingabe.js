@@ -1,6 +1,6 @@
 // Steuerung: Tastatur + Maus, Gamepad, Touch. Alle liefern dieselben Werte.
-const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', KeyT: 'technik', KeyX: 'kunst1', KeyC: 'kunst2', KeyV: 'feuer', KeyB: 'wechsel', Escape: 'pause', KeyP: 'pause', Enter: 'ok', F5: 'sichern', F9: 'laden' };
-const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'feuer', 14: 'wechselz', 15: 'wechsel', 8: 'technik', 9: 'pause', 12: 'aktion' };
+const TASTEN = { Space: 'sprung', ShiftLeft: 'dash', ShiftRight: 'dash', KeyF: 'schild', KeyQ: 'special1', KeyE: 'special2', KeyR: 'ahnen', Tab: 'ziel', KeyG: 'aktion', KeyK: 'charge', KeyJ: 'schlag', KeyT: 'technik', KeyX: 'kunst1', KeyC: 'kunst2', KeyV: 'feuer', KeyB: 'wechsel', KeyH: 'haken', Escape: 'pause', KeyP: 'pause', Enter: 'ok', F5: 'sichern', F9: 'laden' };
+const PAD = { 0: 'sprung', 1: 'dash', 2: 'schlag', 3: 'charge', 4: 'schild', 5: 'special1', 7: 'special2', 11: 'ziel', 6: 'feuer', 14: 'wechselz', 15: 'wechsel', 8: 'technik', 9: 'pause', 12: 'aktion', 13: 'haken' };
 export function eingabe(flaeche) {
   const I = { x: 0, y: 0, dx: 0, dy: 0, zoom: 0, an: {}, neu: {}, los: {}, art: 'tasten', aktiv: false };
   const T = new Set(), P = {}, touch = { x: 0, y: 0 }; let stick = null, blick = null;
@@ -11,9 +11,9 @@ export function eingabe(flaeche) {
   I.loslassen = alles;
   // Maus: Klick fängt den Zeiger, links Schlag, rechts Charge
   flaeche.addEventListener('contextmenu', e => e.preventDefault());
-  flaeche.addEventListener('mousedown', e => { if (!I.aktiv || I.art === 'touch') return; I.art = 'tasten'; if (document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => { }); druck(e.button === 2 ? 'charge' : e.button === 1 ? 'ziel' : 'schlag'); });
+  flaeche.addEventListener('mousedown', e => { if (!I.aktiv || I.art === 'touch') return; I.art = 'tasten'; if (e.button > 2) { e.preventDefault(); return druck('haken'); } if (document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => { }); druck(e.button === 2 ? 'charge' : e.button === 1 ? 'ziel' : 'schlag'); });
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== flaeche && I.aktiv && document.hasFocus()) druck('pause'), I.an.pause = false; });
-  addEventListener('mouseup', e => frei(e.button === 2 ? 'charge' : e.button === 1 ? 'ziel' : 'schlag'));
+  addEventListener('mouseup', e => frei(e.button > 2 ? 'haken' : e.button === 2 ? 'charge' : e.button === 1 ? 'ziel' : 'schlag'));
   addEventListener('mousemove', e => { if (document.pointerLockElement === flaeche) { I.dx += e.movementX; I.dy += e.movementY; } });
   flaeche.addEventListener('wheel', e => { if (I.aktiv) { e.preventDefault(); I.zoom += Math.sign(e.deltaY); } }, { passive: false });
   const alsTouch = () => { I.art = 'touch'; document.body.classList.add('touch'); }; if (matchMedia('(hover: none) and (pointer: coarse)').matches) alsTouch(); addEventListener('touchstart', alsTouch, { passive: true, capture: true });

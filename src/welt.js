@@ -27,7 +27,20 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const NADEL = [27, -127, 4.6], KAMMER = { x0: 32, x1: 58, z: -222, wand: [45, -222] };
 /** Orte, die erst mit neuen Fähigkeiten erreichbar sind. Klötze: Mitte x, z, halbe Breite, halbe Tiefe, Höhe. Von x0 bis x1 liegt ringsum ein Graben, damit niemand über den Fels hineinklettert */
 export const KLOTZ = [[29, -60, 5, 5, 4.4, 14, 33.4], [38.4, -66, 4.6, 4.6, 8.4, 26, 46], [46, -57, 5.4, 4.6, 12.4], [-41.5, -72, 5.5, 5, 4.4, -47.6, -24], [-42, -232, 8, 5.4, 5.9, -49, -22]];
+/** Reste der gesprengten Brücke: zwei Stümpfe und zwei Pfeiler, begehbar */
+export const BRUECKE = [[6, -111.2, 4.2, 5.4, .1], [9, -130, 3.2, 3.2, .1], [7, -146, 3.2, 3.2, .1], [0, -164.8, 4.2, 5.4, .1]];
+/** Aufwinde: Säulen, die beim Gleiten nach oben tragen. STURM: Felsturm in der Schlucht (x, z, Radius, Höhe), nur mit Aufwind erreichbar */
+export const WINDE = [{ x: -6, z: -125, r: 4.2, oben: 22 }], STURM = [-33, -124, 9, 15];
 export const SCHACHT = { x: -70, z: -72, r: 13, y: 4.4, tor: [-49, -72] }, DACH = [47.6, -57], TRESOR = [-46, -232];
+/** Begehbare Stege über dem Gelände: Mitte x, z, halbe Breite, halbe Tiefe, Höhe. Darunter kann man durchlaufen */
+export const STEGE = [[28.4, -209, 3.5, 3.5, 9.4], [31.4, -216.8, 1.7, 5.2, 9.4], [26, -238, 3.8, 3.8, 16], [2.4, -226, 12.4, 1.9, 22], [-20, -222, 10, 9, 22], [4, -139, 60, 3.1, 21], [33, -146.2, 3.6, 4.4, 21]];
+export const KANZEL = STEGE[4], SIGNAL = STEGE[6];
+/** Hakenpunkte: p Ring, nach Landeplatz, schwung: schleudert vom Ring aus weiter, w Drehung */
+export const ANKER = [
+  { p: [25.9, 12.7, -209.8], nach: [27.4, 9.4, -209], w: 1.57 }, { p: [27.6, 19.2, -235.2], nach: [26.8, 16, -236.6], w: .3 },
+  { p: [19.4, 27.6, -232], nach: [11.4, 22, -226], schwung: true, w: .9 }, { p: [11, 24.2, -136.9], nach: [11, 21, -138], w: 0 } ];
+/** Bodenhöhe samt Stegen, für jemanden auf Höhe y */
+export const bodenBei = (x, z, y) => { let h = hoehe(x, z); for (const s of STEGE) if (s[4] > h && y > s[4] - .9 && abs(x - s[0]) < s[2] && abs(z - s[1]) < s[3]) h = s[4]; return h; };
 export const ORT = { start: [0, -8], markt: [0, -46], kante: -112, drueben: -164, hof: [0, -215], tor: -282, arena: [0, -352], arenaR: 58 };
 export const mitte = z => (z > -120 ? 9 * sin(z * .035) * sst(0, -40, z) : 0) + (z < -164 && z > -290 ? 7 * sin((z + 164) * .05) : 0);
 
@@ -50,6 +63,7 @@ function grund(x, z) {
   const e = (noise3(x * .09, 5, z * .02) - .5) * 9, k = sst(ORT.kante + 1.5 + e * .25, ORT.kante - 7 + e, z) * sst(ORT.drueben - 1.5 + e * .25, ORT.drueben + 7 + e, z);   // Schlucht quer
   let y = lerp(h, -74 + n * 16 + max(0, d) * .35, k);
   const s = hypot(x - NADEL[0], z - NADEL[1]); if (s < 11) y = max(y, lerp(-1.6 + g * .25, -76, sst(NADEL[2], NADEL[2] + 3.4, s + (noise3(x * .4, 9, z * .4) - .5) * 1.8)));
+  const st = hypot(x - STURM[0], z - STURM[1]); if (st < 15) y = max(y, lerp(STURM[3] + g * .2, -76, sst(STURM[2], STURM[2] + 3.6, st + (noise3(x * .4, 5, z * .4) - .5) * 1.6)));
   if (x > KAMMER.x0 - 3 && x < 70 && z > -233 && z < -211) { const t = min(1, max(0, (x - KAMMER.x0) / (KAMMER.x1 - KAMMER.x0))), q = hypot(x - lerp(KAMMER.x0, KAMMER.x1, t), z - KAMMER.z), b = lerp(2.5, 6.4, sst(.72, .95, t)); y = lerp(min(y, y), g, 1 - sst(b, b + 1.5, q + (noise3(x * .5, 2, z * .5) - .5) * .8)); }
   return y;
 }
@@ -65,6 +79,7 @@ function natur(x, z) {
 /** Bodenhöhe; reicht für Figuren und Kamera */
 export function hoehe(x, z) {
   let y = natur(x, z); if (x > 20 && x < 56 || x < -30 && x > -54) for (const k of KLOTZ) { const q = klotzAb(k, x, z); if (q < 0) y = max(y, k[4]); }
+  if (z < -104 && z > -172 && x > -6 && x < 14) for (const k of BRUECKE) if (klotzAb(k, x, z) < 0) y = max(y, k[4]);
   return y;
 }
 const imBau = (x, z) => KLOTZ.some(k => klotzAb(k, x, z) < 1.8) || x < -44 && schachtAb(x, z) < 3;
@@ -173,6 +188,36 @@ function fass(b, x, z, y = hoehe(x, z)) { const { rost, dunkel } = mats(); b.roh
 function fluegelzeichen(b, pos, ry, n) {
   const { blank, dunkel, lampe } = mats(); b.in(pos, [0, ry, 0], 1, () => { b.kasten(dunkel, 1.9, .9 + n * .34, .1, [0, 0, 0]); for (const s of [-1, 1]) for (let k = 0; k < n; k++) for (let i = 0; i < 4; i++) b.kasten(blank, .62 - i * .09, .085, .05, [s * (.42 - i * .02), .16 + k * .42 - n * .14 - i * .1, .08], [0, 0, s * (.5 - i * .13)]); b.kasten(lampe, .12, .12, .06, [0, -.28 - n * .12, .08]); });
 }
+/** Krails Hochbahn über dem Minenhof und das Signalhaus an den Schienen: alles nur mit dem Kettenhaken */
+function hochbahn(b, W) {
+  const { stahl, rost, stein, dunkel, holz, lampe, blank, tuchR, tuchB, scheibe } = mats(), RB = seeded(88), q = (a, c) => a + RB() * (c - a), L = (x, y, z) => { b.kasten(lampe, .24, .36, .24, [x, y, z]); W.lichter.push(new THREE.Vector3(x, y - .2, z)); };
+  const deck = ([x, z, hx, hz, y]) => { const quer = hx > hz, l = quer ? hx : hz, k = quer ? hz : hx, P = (a, c, h) => quer ? [x + a, h, z + c] : [x + c, h, z + a]; for (let a = -l + .3, i = 0; a < l; a += .62, i++) b.kasten(i % 5 ? rost : stahl, quer ? .57 : k * 2, .12, quer ? k * 2 : .57, P(a, 0, y - .06 - (i % 3) * .008));
+    for (const s of [-1, 1]) b.kasten(stahl, quer ? l * 2 : .24, .5, quer ? .24 : l * 2, P(0, s * (k - .12), y - .37)); for (let a = -l + .4; a < l; a += 2.4) b.kasten(dunkel, quer ? .18 : k * 2, .3, quer ? k * 2 : .18, P(a, 0, y - .3)); };
+  const gelaender = (x0, z0, x1, z1, y) => { const l = hypot(x1 - x0, z1 - z0), n = max(1, Math.round(l / 1.9)); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); b.stab(stahl, [x, y, z], [x, y + 1.05, z], .04); } for (const h of [.55, 1.05]) b.stab(blank, [x0, y + h, z0], [x1, y + h, z1], .028, false); };
+  /** Gittermast vom Boden bis y */
+  const mast = (x, z, y, w = .9) => { const u = hoehe(x, z) - .6; b.kasten(stein, w * 2.6, 1.6, w * 2.6, [x, u + .7, z]); for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.stab(rost, [x + s * w, u, z + t * w], [x + s * w * .7, y - .5, z + t * w * .7], .11); for (let h = u + 1.6, i = 0; h < y - 2; h += 2.3, i++) { const k = i % 2 ? 1 : -1; for (const [s, t] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = c => [x + (s ? s * w * .86 : c * w * .86), 0, z + (t ? t * w * .86 : c * w * .86)], A = X(-k), B = X(k); A[1] = h; B[1] = h + 2.1; b.stab(stahl, A, B, .055); } } W.blocker.push([x, z, w * 1.5, y - 1]); };
+  STEGE.slice(0, 5).forEach(deck); deck(SIGNAL);
+  // Aufstieg am rechten Fels
+  { const [x, z, , , y] = STEGE[0]; mast(x, z, y, 1.3); gelaender(x + 3.4, z - 2.4, x + 3.4, z + 3.4, y); gelaender(x - 3.4, z + 3.4, x + 3.4, z + 3.4, y); gelaender(x - 3.4, z - 3.4, x + 1, z - 3.4, y); b.stab(rost, [25.3, y, -212.2], [25.3, y + 4.6, -212.2], .14); b.stab(rost, [25.3, y + 4.4, -212.2], [25.9, y + 4.4, -209.5], .11); b.stab(dunkel, [25.3, y + 3, -212.2], [25.7, y + 4.4, -210.6], .06); b.stab(dunkel, [25.9, y + 4.4, -209.8], [25.9, y + 3.9, -209.8], .03, false); L(25.3, y + 4.9, -212.2); for (const [a, c, g] of [[2.3, 1.8, 1], [2.4, .5, .8], [1.2, 2.4, .7]]) b.kasten(holz, g, g * .8, g, [x + a, y + g * .4, z + c], [0, q(0, 1), 0]); }
+  { const [x, z, , h, y] = STEGE[1]; mast(x, z - 3.6, y, .8); gelaender(x + 1.6, z + h, x + 1.6, z - h, y); gelaender(x - 1.6, z + h - 1, x - 1.6, z - h + 3, y); L(x + 1.6, y + 1.4, z - h + .2); for (let i = 0; i < 4; i++) b.stab(dunkel, [x + 1.6, y - .3, z + 4 - i * 2.8], [x + 6.5, y + 1.4, z + 4 - i * 2.8], .08); }
+  { const [x, z, , , y] = STEGE[2]; mast(x, z, y, 1.3); gelaender(x + 3.6, z - 3.6, x + 3.6, z + 3.6, y); gelaender(x - 3.6, z - 3.6, x + 3.6, z - 3.6, y); b.stab(rost, [x + 3.4, y, z + 3.4], [x + 3.4, y + 4.4, z + 3.4], .14); b.stab(rost, [x + 3.4, y + 4.2, z + 3.4], [x + 1.4, y + 4.2, z + 2.7], .1); b.stab(dunkel, [27.6, y + 4.2, -235.2], [27.6, y + 3.7, -235.2], .03, false); L(x + 3.4, y + 4.7, z + 3.4); b.rohr(rost, .5, 1.2, [x + 2.2, y + .6, z - 2.2], null, 16); b.add(tuchR, plane3(3, 2, .3, 71), [x + 2.3, y + 3.5, z - 2.8], [.25, 0, .1]); for (const [a, c] of [[.8, -3.4], [3.4, -3.4]]) b.stab(holz, [x + a, y, z + c], [x + a, y + 3.8, z + c], .06); }
+  // Kranbrücke und Kanzel auf vier Masten
+  { const [x, z, hx, hz, y] = KANZEL, [bx, bz, bw, bh] = STEGE[3]; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mast(x + s * 8, z + t * 7, y, 1); for (const s of [-1, 1]) b.kasten(rost, .5, 1.3, hz * 2, [x + s * 8, y - 1, z]);
+    gelaender(x - hx + .1, z - hz + .1, x - hx + .1, z + hz - .1, y); gelaender(x - hx, z - hz + .1, x + hx - 4, z - hz + .1, y); gelaender(bx - bw + 2.4, bz + bh - .1, bx + bw - 5, bz + bh - .1, y); gelaender(bx - bw + 2.4, bz - bh + .1, bx + bw - 1, bz - bh + .1, y);
+    for (const s of [-1, 1]) { b.kasten(rost, bw * 2, .22, .22, [bx, y - 1.9, bz + s * 1.5]); for (let a = -bw, i = 0; a < bw - 1.5; a += 1.75, i++) b.stab(stahl, [bx + a, y - (i % 2 ? .5 : 1.8), bz + s * 1.5], [bx + a + 1.75, y - (i % 2 ? 1.8 : .5), bz + s * 1.5], .06); }
+    // Führerhaus, Winde, Ausleger mit Haken über dem Hof
+    b.kasten(dunkel, 4.4, 3.4, 4, [x - 6.6, y + 1.7, z - 6]); b.kasten(scheibe, 3.6, 1.3, .1, [x - 6.6, y + 2.2, z - 3.97]); b.kasten(scheibe, .1, 1.3, 3, [x - 4.37, y + 2.2, z - 6]); b.kasten(rost, 5, .3, 4.6, [x - 6.6, y + 3.55, z - 6]); W.blocker.push([x - 6.6, z - 6, 2.7, 90, y - 1]);
+    b.rohr(rost, .9, 2.6, [x - 6.8, y + 1.1, z + 6], [0, 0, PI / 2], 22); for (let k = -1; k < 1.1; k += .22) b.add(dunkel, new THREE.TorusGeometry(.94, .06, 6, 22), [x - 6.8 + k, y + 1.1, z + 6], [0, PI / 2, 0]); b.kasten(stahl, 3.4, .4, 2.2, [x - 6.8, y + .2, z + 6]); W.blocker.push([x - 6.8, z + 6, 1.7, 90, y - 1]);
+    const T = [x - 6.6, y + 14, z - 6]; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.stab(rost, [T[0] + s * 1.2, y + 3.6, T[2] + t * 1.2], [T[0] + s * .5, T[1], T[2] + t * .5], .13); for (let h = 4; h < 13; h += 2.2) for (const s of [-1, 1]) { b.stab(stahl, [T[0] + s, y + h, T[2] - 1], [T[0] + s * .9, y + h + 2, T[2] + 1], .06); b.stab(stahl, [T[0] - 1, y + h, T[2] + s], [T[0] + 1, y + h + 2, T[2] + s * .9], .06); }
+    const A = [T[0] - 6, y + 10.4, T[2]], B = [24, y + 10.4, -233]; for (const s of [-.7, .7]) b.stab(rost, [A[0], A[1], A[2] + s], [B[0], B[1], B[2] + s], .16); b.stab(rost, [A[0], A[1] + 1.4, A[2]], [B[0], B[1] + 1, B[2]], .13); for (let i = 0; i < 24; i++) { const f = i / 24, g = (i + 1) / 24, o = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)]; const c = o(f), d = o(g); b.stab(stahl, [c[0], c[1], c[2] - .7], [d[0], d[1] + 1.2, d[2]], .05); b.stab(stahl, [c[0], c[1] + 1.2, c[2]], [d[0], d[1], d[2] + .7], .05); }
+    b.stab(dunkel, T, [B[0] - 4, B[1] + 1, B[2]], .05, false); b.stab(dunkel, T, [A[0], A[1] + 1.3, A[2]], .05, false); b.kasten(stein, 2.4, 2.2, 2, [A[0] + .4, A[1] - 1, A[2]]);
+    const s = ANKER[2].p; for (let h = s[1] + .75, i = 0; h < y + 10.2; h += .34, i++) b.add(dunkel, new THREE.TorusGeometry(.2, .055, 5, 10).scale(1, 1.35, 1), [s[0], h, s[2]], [0, i % 2 ? PI / 2 : 0, 0]);
+    L(x + 9.6, y + 1.5, z + 8.6); L(x + 9.6, y + 1.5, z - 8.6); L(x - 4.2, y + 3.2, z - 3.7); L(bx + bw - .3, y + 1.4, bz - bh + .2); for (const [a, c, g] of [[-9, 1.6, 1.1], [-8.6, .2, .8], [6.5, 8, 1], [7.6, 7.8, .7]]) b.kasten(holz, g, g * .8, g, [x + a, y + g * .4, z + c], [0, q(0, 1), 0]); for (const [a, r] of [[2, 80], [-3, 81]]) b.add(a > 0 ? tuchB : tuchR, plane3(3.2, 2.4, .2, r), [x + a, y - 1.9, z + hz - .02], [PI / 2, 0, 0]); }
+  // Signalhaus auf dem Viadukt
+  { const [x, z, hx, hz, y] = SIGNAL; for (const s of [-1, 1]) { b.stab(rost, [x + s * 3, y - .4, z - hz + .6], [x + s * 2.2, y - 6, z + 4.4], .16); b.stab(rost, [x + s * 3, y - .4, z], [x + s * 2.4, y - 4.6, z + 4.4], .14); } gelaender(x - hx + .1, z - hz + .1, x + hx - .1, z - hz + .1, y); gelaender(x + hx - .1, z - hz, x + hx - .1, z + hz - .4, y); gelaender(x - hx + .1, z - hz, x - hx + .1, z + 1, y);
+    b.kasten(holz, 3, 2.8, 2.4, [x + 1.6, y + 1.4, z - 2.6]); b.kasten(rost, 3.5, .2, 3, [x + 1.6, y + 2.9, z - 2.6], [.08, 0, 0]); b.kasten(scheibe, 1.6, .9, .08, [x + 1.6, y + 1.8, z - 1.37]); W.blocker.push([x + 1.6, z - 2.6, 1.7, 90, y - 1]); b.stab(rost, [x - 2.9, y, z + 3.6], [x - 2.9, y + 5.4, z + 3.6], .12); b.kasten(dunkel, .5, 1.3, .4, [x - 2.9, y + 4.6, z + 3.6]); L(x - 2.9, y + 4.9, z + 3.86); L(x + 3, y + 2.4, z - 1.2);
+    b.stab(rost, [11.9, y - .4, -136.2], [11.9, y + 4.2, -136.2], .13); b.stab(rost, [11.9, y + 4, -136.2], [10.8, y + 4, -136.9], .1); b.stab(dunkel, [11, y + 4, -136.9], [11, y + 3.7, -136.9], .03, false); L(11.9, y + 4.5, -136.2); }
+}
 /** Dächer der Wasserhändler, Verladerampe mit vergessenem Schacht, Krails Tresor */
 function geheimbauten(b, W) {
   const { stein, stahl, rost, dunkel, holz, lampe, blank, tuchR, tuchB, tuchG } = mats(), RB = seeded(321), q = (a, c) => a + RB() * (c - a), L = (x, y, z) => W.lichter.push(new THREE.Vector3(x, y, z));
@@ -216,6 +261,24 @@ function halmStoff() {
   return chain(m, 'halm', sh => { sh.uniforms.wz = WIND.time; sh.vertexShader = 'uniform float wz;varying vec2 vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH=uv;{vec3 o=instanceMatrix[3].xyz;float k=uv.y*uv.y*(.07+.05*sin(wz*2.3+o.x*.6+o.z*.4)+.03*sin(wz*5.1+uv.x*20.));transformed.x+=k;transformed.z+=k*.6;}'); sh.fragmentShader = 'varying vec2 vH;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=mix(vec3(.17,.105,.06),mix(vec3(.62,.44,.22),vec3(.44,.36,.19),fract(vH.x*7.3)),vH.y)*(.75+fract(vH.x*17.)*.5);').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); });
 }
 /** Staubkörnchen im Gegenlicht, wandern mit der Kamera */
+/** Sichtbarer Aufwind: gedrehte Schlieren, aufsteigende Ringe und mitgerissene Federn */
+function windsaeule({ x, z, r, oben }) {
+  const G = new THREE.Group(), u = { t: { value: 0 }, d: { value: 1 } }, unten = -26, H = oben + 3 - unten; G.position.set(x, 0, z);
+  const vs = 'varying vec2 u;varying float r;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);r=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}';
+  const fs = `varying vec2 u;varying float r;uniform float t,k,o,d;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+    float n(vec2 p,float w){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.x,w),b=mod(i.x+1.,w);return mix(mix(h(vec2(a,i.y)),h(vec2(b,i.y)),f.x),mix(h(vec2(a,i.y+1.)),h(vec2(b,i.y+1.)),f.x),f.y);}
+    void main(){float x=u.x+u.y*k,y=u.y;float s=n(vec2(x*22.,y*7.-t*2.1),22.)*.65+n(vec2(x*46.,y*13.-t*3.4),46.)*.35;float a=smoothstep(.6,.86,s)*.7+smoothstep(.35,.8,s)*.1;
+    a*=smoothstep(0.,.3,y)*smoothstep(1.,.86,y)*(.35+.65*smoothstep(1.,.15,r))*o*d;gl_FragColor=vec4(vec3(1.,.97,.9),a);}`;
+  const mat = (k, o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: u.t, d: u.d, k: { value: k }, o: { value: o } }, vertexShader: vs, fragmentShader: fs });
+  for (const [q, k, o] of [[1, 1.2, .78], [.6, 2.1, .45]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * q, r * q * .82, H, 40, 1, true), mat(k, o)); m.position.y = unten + H / 2; m.renderOrder = 6; m.userData.noEnhance = true; G.add(m); }
+  const ringe = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(r * .8, r * .9, 56), new THREE.MeshBasicMaterial({ color: 0xfff6e4, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -PI / 2; m.renderOrder = 6; m.userData.noEnhance = true; G.add(m); return m; });
+  const fg = new THREE.PlaneGeometry(.16, .62, 1, 4), fp = fg.attributes.position; for (let i = 0; i < fp.count; i++) { const y = fp.getY(i); fp.setX(i, fp.getX(i) * (1 - abs(y) * 2.6)); fp.setZ(i, y * y * .5); } const N = 46, federn = new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ color: 0xd9cdb6, side: THREE.DoubleSide }), N); federn.frustumCulled = false; federn.userData.noEnhance = true; G.add(federn);
+  const Q = new THREE.Object3D(), z1 = i => { const s = sin(i * 91.7) * 4375.5; return s - Math.floor(s); };
+  G.takt = t => { u.t.value = t; u.d.value += ((G.drin ? .45 : 1) - u.d.value) * .08; ringe.forEach((m, i) => { const f = (t * .16 + i / 5) % 1; m.position.y = lerp(-14, oben, f); m.scale.setScalar(.85 + .2 * sin(f * 9 + i)); m.material.opacity = (G.drin ? .16 : .3) *  sst(0, .15, f) * sst(1, .8, f); });
+    for (let i = 0; i < N; i++) { const f = (t * (.1 + z1(i) * .09) + z1(i + 60)) % 1, a = t * (1.1 + z1(i + 9)) + i * 2.4, q = r * (.3 + .62 * z1(i + 31)); Q.position.set(cos(a) * q, lerp(-16, oben + 1, f), sin(a) * q); Q.rotation.set(t * 2 + i, a, t * 1.3 + i * 2); Q.scale.setScalar(sst(0, .08, f) * sst(1, .9, f) * (.6 + z1(i + 5) * .8) + .001); Q.updateMatrix(); federn.setMatrixAt(i, Q.matrix); } federn.instanceMatrix.needsUpdate = true; };
+  G.takt(0); return G;
+}
 function flimmer() {
   const N = 420, s = new Float32Array(N * 3).map(() => Math.random()), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s, 3));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: WIND.time, sd: { value: SONNE.clone().normalize() } },
@@ -237,8 +300,18 @@ export function baueWelt(scene) {
   // Viadukt quer über die Schlucht, der Zug fährt darüber
   W.gleisY = 21; W.gleisZ = -139; viadukt(b, W.gleisY, W.gleisZ, -330, 330);
   // zerbrochene Straßenbrücke
-  for (const [z0, dir] of [[ORT.kante + 2, -1], [ORT.drueben - 2, 1]]) { const y = hoehe(0, z0 - dir * 6) + .02, X = mitte(z0); for (let i = 0; i < 5; i++) { const l = 13 - abs(i - 2) * rr(1.5, 3.4); b.kasten(m.rost, 1.65, .4, l, [X - 3.4 + i * 1.7, y - .1 - (i % 2) * .03, z0 + dir * (l / 2 - 5)], [dir * rr(-.01, .03), 0, rr(-.012, .012)]); }
+  for (const [z0, dir] of [[ORT.kante + 2, -1], [ORT.drueben - 2, 1]]) { const y = 0, X = dir < 0 ? 6 : 0; for (let i = 0; i < 5; i++) { const l = 12.3 - abs(i - 2) * rr(1.5, 3.4) * .15; b.kasten(m.rost, 1.65, .4, l, [X - 3.4 + i * 1.7, y - .1 - (i % 2) * .03, z0 + dir * (l / 2 - 5)], [dir * rr(-.01, .03), 0, rr(-.012, .012)]); }
     for (const s of [-1, 1]) { b.kasten(m.stahl, .4, 1, 12, [X + s * 4.3, y - .5, z0 + dir * 1.5]); for (let k = -4; k < 7; k += 2.2) b.stab(m.stahl, [X + s * 4.3, y, z0 + dir * k], [X + s * 4.35, y + 1.1, z0 + dir * k], .05); b.stab(m.stahl, [X + s * 4.35, y + 1.1, z0 - dir * 4], [X + s * 4.35, y + 1.05, z0 + dir * 6.4], .045); } for (let i = 0; i < 7; i++) { const x = X + rr(-4, 4); b.stab(m.dunkel, [x, y - .3, z0 + dir * rr(5, 7)], [x + rr(-1, 1), y - rr(2, 7), z0 + dir * rr(8, 10)], .05); } }
+  for (const [x, z, hx, hz, h] of BRUECKE.slice(1, 3)) {   // stehen gebliebene Pfeiler mit Bohlenrest
+    b.kasten(m.stein, hx * 2 - 1.4, 78, hz * 2 - 1.4, [x, h - 40.6, z]); b.kasten(m.stein, hx * 2 - .1, 1.5, hz * 2 - .1, [x, h - 1.05, z]); b.kasten(m.stein, hx * 2 - .6, 1, hz * 2 - .6, [x, h - 14, z]);
+    for (let i = 0; i < 5; i++) b.kasten(m.rost, 1.2, .3, hz * 2 + .5 - (i % 2) * .4, [x - 2.56 + i * 1.28, h - .15 - (i % 2) * .02, z]);
+    for (const s of [-1, 1]) { b.stab(m.stahl, [x + s * 3, h - .1, z + 2.6], [x + s * 3, h + 1.1, z + 2.6], .06); b.stab(m.stahl, [x + s * 3, h - .1, z - 2.4], [x + s * 3.1, h + .8, z - 2.6], .06); b.stab(m.dunkel, [x + s * 1.4, h - .4, z + s * 3], [x + s * 1.9, h - 3.6, z + s * 3.7], .06); }
+    b.kasten(m.lampe, .22, .3, .22, [x + 3, h + 1.22, z + 2.6]);
+  }
+  // Sturmwarte: Mastenkranz mit Tuch, Winddrehkreuz; am Brückenkopf zeigt ein Wimpel zum Aufwind
+  { const [x, z, r, h] = STURM; for (let i = 0; i < 6; i++) { const a = 1.9 + i * .72, X = x + cos(a) * (r - .9), Z = z + sin(a) * (r - .9), l = 4.4 + (i % 3) * .9; b.stab(m.dunkel, [X, h - 1, Z], [X + cos(a) * .4, h + l, Z + sin(a) * .4], .08); b.add(i % 2 ? m.tuchR : m.tuchB, plane3(1.9, .8, .16, 60 + i), [X + 1, h + l - .5, Z], [PI / 2, 0, 0]); if (i % 2) { b.kasten(m.lampe, .24, .36, .24, [X, h + 2.1, Z]); W.lichter.push(new THREE.Vector3(X, h + 2.1, Z)); } }
+    fluegelzeichen(b, [x + r + .5, h - 3, z - 1], PI / 2, 1); }
+  hochbahn(b, W);
   // Fördertürme auf den Absätzen, Bänder dazwischen
   const T = [[-57, -41, 44], [-66, -96, 34], [58, -186, 40], [-60, -214, 50], [-74, -240, 36], [64, -246, 46], [88, -60, 40], [-128, -150, 60], [120, -170, 55]];
   for (const [x, z, h] of T) b.in([x, hoehe(x, z) - 1, z], [0, rr(-.3, .3), 0], 1, () => foerderturm(b, h, 4 + h * .06));
@@ -281,8 +354,10 @@ export function baueWelt(scene) {
   scene.add(flimmer());
   // Lampenlicht: nur wenige echte Lichter, sie springen zu den nächsten Laternen
   W.lampen = Array.from({ length: 5 }, () => { const l = punktlicht(0xffa552, 0, 15, 1.7); scene.add(l); return l; });
+  W.winde = WINDE.map(w => windsaeule(w)); W.winde.forEach(g => scene.add(g));
   W.update = (dt, t, f) => {
-    W.t += dt; W.himmel.material.uniforms.t.value = t; W.zug.position.x = ((W.t * 17 + 60) % 620) - 270;
+    for (const g of W.winde) g.takt(t);
+    W.t += dt; W.himmel.material.uniforms.t.value = t; W.zug.position.x = ((W.t * 17 + 60) % 620) - 270; W.ringe?.(t);
     if (!(W.lt > t)) { W.lt = t + .4; W.lichter.sort((a, b) => a.distanceToSquared(f) - b.distanceToSquared(f)); W.lampen.forEach((l, i) => { const p = W.lichter[i]; p && l.position.copy(p); }); }
     W.lampen.forEach((l, i) => { l.intensity = 26 * (.9 + .1 * sin(t * 9 + i * 2.1) * sin(t * 5.3 + i)); });
   };
@@ -291,9 +366,10 @@ export function baueWelt(scene) {
     const steil = (x, z) => { const dx = x - x0, dz = z - z0, l = hypot(dx, dz); if (l < 1e-5) return false; const h = hoehe(x, z); return h > p.y - .3 && max(h, hoehe(x + dx / l * .6, z + dz / l * .6)) - p.y > 1.15; };
     if (!steil(p.x, p.z)) return false; const x = p.x, z = p.z; if (!steil(x, z0)) p.z = z0; else if (!steil(x0, z)) p.x = x0; else { p.x = x0; p.z = z0; } return true;
   };
-  /** Steht p auf einer Steilwand, rutscht er hangabwärts. In der Schlucht nicht, dort trägt der Wind */
+  /** Steht p auf einer Steilwand, rutscht er hangabwärts. In der Schlucht nicht */
   W.rutsch = (p, dt) => { if (p.z < ORT.kante + 6 && p.z > ORT.drueben - 6 || KLOTZ.some(k => klotzAb(k, p.x, p.z) < .1)) return false; const e = .35, gx = (natur(p.x + e, p.z) - natur(p.x - e, p.z)) / (2 * e), gz = (natur(p.x, p.z + e) - natur(p.x, p.z - e)) / (2 * e), l = hypot(gx, gz); if (l < 1.6) return false; p.x -= gx / l * 5.5 * dt; p.z -= gz / l * 5.5 * dt; return true; };
   /** Kreis-Hindernisse: schiebt p heraus */
-  W.stoss = (p, r = .5) => { for (const [x, z, q] of W.blocker) { const dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz, k = q + r; if (d < k * k && d > 1e-6) { const l = Math.sqrt(d); p.x = x + dx / l * k; p.z = z + dz / l * k; } } };
+  W.boden = p => bodenBei(p.x, p.z, p.y);
+  W.stoss = (p, r = .5) => { for (const B of W.blocker) { const [x, z, q] = B; if (p.y > (B[3] ??= max(0, hoehe(x, z)) + 9) || p.y < (B[4] ?? -1e9)) continue; const dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz, k = q + r; if (d < k * k && d > 1e-6) { const l = Math.sqrt(d); p.x = x + dx / l * k; p.z = z + dz / l * k; } } };
   return W;
 }

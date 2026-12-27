@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { punktlicht } from './licht.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hoehe } from './welt.js';
+import { bodenBei } from './welt.js';
 import { WAFFEN } from './arsenal.js';
 import { patina } from './stoff.js';
 const V = () => new THREE.Vector3(), R = (a, b) => a + Math.random() * (b - a), z = V(), p = V(), q = V(), auf = new THREE.Vector3(0, 1, 0);
@@ -51,7 +51,7 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
   F.splitter = (von, ausser, s) => { let b = null, bd = 9; for (const g of H.gegner?.() || []) { if (g.tot || g === ausser) continue; const d = g.pos.distanceTo(von); if (d < bd) { bd = d; b = g; } } if (b) { p.copy(von).y += 1.3; neu({ id: 'feder', v: 26, s, bruch: 8, leicht: true }, p, mitteVon(b, V()).sub(p).normalize(), { form: 'bolzen', schon: new Set([ausser]) }); } };
   const risse = []; F.riss = (o, dir, weit, s) => risse.push({ o, dir, weit, s, t: 0, n: 1 });
   function triff(s, g) { const w = s.w; s.schon.add(g); q.copy(s.m.position); q.y -= 1.15; H.treffer?.({ pos: q.clone(), r: 1, rundum: true, nur: g, schaden: w.s * H.schadenMal(), leicht: w.leicht, bruch: w.bruch, stoss: w.stoss || 2, zieh: w.zieh, panzer: w.panzer, schwer: w.id === 'speer' || w.id === 'schrot', fern: true }); H.zaehler++; H.zaehlerZeit = 3.2; H.gibEnergie(w.leicht ? .6 : 3); }
-  function knall(s) { q.copy(s.m.position); FX.licht(q, 0xffa860, 60, .25); FX.funken(q, 90, null, 13); FX.staub(q, 16, 2.2, 0x6a5a4c, .8); FX.truemmer(q, 16, .8, 0x4a3c30, 9); FX.welle(z.copy(q).setY(hoehe(q.x, q.z)), 6, .5); FX.stoss(.9); FX.stopp(.05); ton('slam'); H.treffer?.({ pos: z.clone(), r: s.w.spreng, rundum: true, schaden: s.w.s * H.schadenMal(), bruch: s.w.bruch, stoss: 9, schwer: true, fern: true }); }
+  function knall(s) { q.copy(s.m.position); FX.licht(q, 0xffa860, 60, .25); FX.funken(q, 90, null, 13); FX.staub(q, 16, 2.2, 0x6a5a4c, .8); FX.truemmer(q, 16, .8, 0x4a3c30, 9); FX.welle(z.copy(q).setY(bodenBei(q.x, q.z, q.y)), 6, .5); FX.stoss(.9); FX.stopp(.05); ton('slam'); H.treffer?.({ pos: z.clone(), r: s.w.spreng, hoch: s.w.spreng, rundum: true, schaden: s.w.s * H.schadenMal(), bruch: s.w.bruch, stoss: 9, schwer: true, fern: true }); }
   F.update = (dt, kamW) => {
     H.takt -= dt; H.zeigt -= dt; const w = F.waffe(); for (const x of WAFFEN) hand[x.id].visible = !!w && x === w && H.zeigt > 0 && !H.move && !H.tot; if (w && hand[w.id].visible) { const m = hand[w.id]; H.F.G.handL.getWorldPosition(m.position); m.rotation.set(0, H.zielW ?? H.blick, 0); }
     let kette = false;
@@ -60,11 +60,11 @@ export function baueFernkampf({ scene, FX, ton, H, welt }) {
       const l = s.v.length() * dt, teile = Math.max(1, Math.ceil(l / .7)); let weg = false;
       for (let k = 0; k < teile && !weg; k++) { m.position.addScaledVector(s.v, dt / teile);
         for (const g of H.gegner?.() || []) { if (g.tot || g.z === 'an' || g.unverwundbar || s.schon.has(g)) continue; const d = Math.hypot(g.pos.x - m.position.x, g.pos.z - m.position.z), y = m.position.y - g.pos.y; if (d < g.r * (g.art === 'mech' ? .62 : 1) + .32 && y > -.3 && y < (g.hoehe || 2) + .3) { if (w.spreng) { weg = true; break; } triff(s, g); if (!w.durch && !w.rueck) { weg = true; break; } } }
-        if (!weg && m.position.y < hoehe(m.position.x, m.position.z) + .04) { if (w.rueck) m.position.y = hoehe(m.position.x, m.position.z) + .1; else { weg = true; if (!w.spreng) { FX.funken(m.position, 5, null, 4); FX.staub(m.position, 1, .4); } } } }
+        if (!weg && m.position.y < bodenBei(m.position.x, m.position.z, m.position.y + .5) + .04) { if (w.rueck) m.position.y = bodenBei(m.position.x, m.position.z, m.position.y + .5) + .1; else { weg = true; if (!w.spreng) { FX.funken(m.position, 5, null, 4); FX.staub(m.position, 1, .4); } } } }
       if (w.bogen) m.rotation.x += dt * 9; else if (w.rueck) m.rotation.set(0, s.t * 26, 0); else m.lookAt(q.copy(m.position).add(s.v)); if (w.zieh && !weg) { kette = true; ketten.geometry.setFromPoints([q.copy(H.pos).setY(H.pos.y + 1.35).clone(), m.position]); }
       if (weg || s.t > (w.rueck ? 3 : 2.4) || (w.weite && s.start.distanceTo(m.position) > w.weite)) { if (w.spreng) knall(s); scene.remove(m); S.splice(i, 1); } }
     ketten.visible = kette;
-    for (let i = risse.length - 1; i >= 0; i--) { const r = risse[i]; r.t += dt; while (r.t > r.n * .035 && r.n * 1.5 < r.weit) { z.copy(r.o).addScaledVector(r.dir, r.n * 1.5); z.y = hoehe(z.x, z.z); FX.staub(z, 3, 1.1); FX.truemmer(z, 4, .9, 0x6a5642, 6); FX.funken(z, 6, null, 6); H.treffer?.({ pos: z.clone(), r: 1.6, rundum: true, schaden: r.s, einmal: r, bruch: 30, stoss: 2, heb: 8 }); r.n++; } if (r.n * 1.5 >= r.weit) risse.splice(i, 1); }
+    for (let i = risse.length - 1; i >= 0; i--) { const r = risse[i]; r.t += dt; while (r.t > r.n * .035 && r.n * 1.5 < r.weit) { z.copy(r.o).addScaledVector(r.dir, r.n * 1.5); z.y = bodenBei(z.x, z.z, z.y + 1); FX.staub(z, 3, 1.1); FX.truemmer(z, 4, .9, 0x6a5642, 6); FX.funken(z, 6, null, 6); H.treffer?.({ pos: z.clone(), r: 1.6, rundum: true, schaden: r.s, einmal: r, bruch: 30, stoss: 2, heb: 8 }); r.n++; } if (r.n * 1.5 >= r.weit) risse.splice(i, 1); }
   };
   F.leeren = () => { for (const s of S) scene.remove(s.m); S.length = 0; risse.length = 0; };
   // Fundstücke: Waffe auf einer Kiste, dreht sich langsam

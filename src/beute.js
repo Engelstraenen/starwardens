@@ -1,6 +1,6 @@
 // Beute: Unikate mit Wirkung, Truhen, Fundstücke am Boden. Werte rechnet H.wert(name) zusammen.
 import * as THREE from 'three';
-import { hoehe } from './welt.js';
+import { bodenBei } from './welt.js';
 import { patina } from './stoff.js';
 const I = (id, platz, rang, name, text, wert = {}, spruch = '') => ({ id, platz, rang, name, text, wert, spruch });
 export const PLATZ = { klinge: 'Klinge', ruestung: 'Rüstung', amulett: 'Amulett' };
@@ -12,6 +12,7 @@ export const ITEMS = [
   I('hammerkopf', 'klinge', 2, 'Hammer des Eintreibers', 'Lädt 40 Prozent schneller, Ladehiebe lösen eine Druckwelle aus', { laden: .4 }, 'Jede Schuld hat ein Gewicht.'),
   I('irianstein', 'klinge', 2, 'Irians Wetzstein', 'Jeder vierte Hieb schlägt neun Meter weit', { schaden: .05 }, 'Er hat ihn hiergelassen, damit du suchst.'),
   I('waechterklinge', 'klinge', 2, 'Klinge des ersten Wächters', '20 Prozent mehr Schaden, 10 Prozent mehr kritische Treffer', { schaden: .2, krit: .1 }, 'Sie hat auf einen Löwen gewartet.'),
+  I('schienennagel', 'klinge', 2, 'Schienennagel', 'Haltung bricht 50 Prozent schneller, 10 Prozent mehr Schaden', { bruch: .5, schaden: .1 }, 'Aus dem Gleis gezogen, auf dem sie verladen wurden.'),
   I('staubmantel', 'ruestung', 1, 'Staubmantel', '30 mehr Leben', { hp: 30 }, 'Riecht nach Wasser und Eisen.'),
   I('fluegelnieten', 'ruestung', 1, 'Flügelnieten', 'Der rechte Flügel hält doppelt so lang', { fluegel: 1 }, 'Khepris Schmiede haben sie für dich aufgehoben.'),
   I('waechterplatte', 'ruestung', 1, 'Platte des Postens', '20 Prozent weniger Schaden', { schutz: .2 }, 'Sie hat zwölf Jahre lang nichts gesagt.'),
@@ -22,6 +23,8 @@ export const ITEMS = [
   I('trommelfell', 'amulett', 1, 'Zwillingssiegel', 'Nach einer Vollstreckung sechs Sekunden 30 Prozent mehr Schaden', {}, 'Links hielt, rechts schnitt.'),
   I('taktgeber', 'amulett', 1, 'Herz des Taktgebers', 'Paraden füllen Munition und verkürzen Kampfkünste um zwei Sekunden', {}, 'Es schlägt noch.'),
   I('schwingenfibel', 'amulett', 2, 'Schwingenfibel', '50 Prozent mehr Schaden aus der Luft, der rechte Flügel hält doppelt so lang', { luft: .5, fluegel: 1 }, 'Die Wasserhändler zahlen damit für ihr Schweigen.'),
+  I('sturmfeder', 'amulett', 2, 'Sturmfeder', 'Der rechte Flügel hält dreimal so lang, 25 Prozent mehr Schaden aus der Luft', { fluegel: 2, luft: .25 }, 'Schwarz, leicht und immer kalt. Sie zeigt nach oben.'),
+  I('kranhaken', 'amulett', 2, 'Kralle des Kranmeisters', 'Der Kettenhaken schlägt 80 Prozent härter und reicht weiter', { haken: .8 }, 'Damit hob er Loren. Und Leute, die zu langsam waren.'),
   I('sternkarte', 'amulett', 2, 'Karte des Sternennetzes', 'Ehre und Wut füllen sich 40 Prozent schneller', {}, 'Ein Tor ist mit Tinte umkreist. Daneben steht dein Name.'),
 ];
 export const item = id => ITEMS.find(i => i.id === id);
@@ -35,7 +38,7 @@ export function baueBeute({ scene, FX, ton, H }) {
   const form = { klinge: () => new THREE.OctahedronGeometry(.2).scale(.28, 1.7, .5), ruestung: () => new THREE.CylinderGeometry(.24, .16, .36, 6, 1), amulett: () => new THREE.TorusGeometry(.15, .045, 8, 22) };
   const B = { liste: [], truhen: [] };
   /** Gegenstand auf den Boden legen */
-  B.lege = (id, pos) => { const it = item(id); if (!it || H.items.includes(id) || B.liste.some(l => l.it === it)) return; const g = new THREE.Group(), m = new THREE.Mesh(form[it.platz](), it.rang === 2 ? messing : eisen); m.castShadow = true; m.position.y = .9; const s = saeule(it.rang); g.add(m, s); g.position.copy(pos); g.position.y = hoehe(pos.x, pos.z); scene.add(g); B.liste.push({ it, g, m, s, t: 0 }); ton('drop'); };
+  B.lege = (id, pos) => { const it = item(id); if (!it || H.items.includes(id) || B.liste.some(l => l.it === it)) return; const g = new THREE.Group(), m = new THREE.Mesh(form[it.platz](), it.rang === 2 ? messing : eisen); m.castShadow = true; m.position.y = .9; const s = saeule(it.rang); g.add(m, s); g.position.copy(pos); g.position.y = bodenBei(pos.x, pos.z, pos.y + .5); scene.add(g); B.liste.push({ it, g, m, s, t: 0 }); ton('drop'); };
   /** Schatztruhe. inhalt() läuft einmal beim Öffnen */
   B.truhe = (id, pos, dreh, offen, inhalt) => {
     const g = new THREE.Group(), d = new THREE.Group(), T = (e, geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; e.add(o); return o; }, K = (...a) => new THREE.BoxGeometry(...a);
