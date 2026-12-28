@@ -60,10 +60,29 @@ export const TECHNIK = [
 export const HAKEN = [
   { id: 'heran', name: 'Heranziehen', preis: 1, schrott: 6, text: 'Holt leichte Gegner vor deine Klinge. Sprengläufer gehen dort hoch, wo sie stehen' },
   { id: 'hin', name: 'Hinziehen', preis: 1, schrott: 10, vor: 'heran', text: 'Zu schwer zum Ziehen? Dann zieht die Kette dich hin. Auch an Bosse und Mechs' },
-  { id: 'hoch', name: 'Hochziehen', preis: 1, schrott: 14, vor: 'hin', text: 'Eisenringe mit Glutrand sind Hakenpunkte. Sie bringen dich in höhere Gebiete' },
   { id: 'reiss', name: 'Schildreißer', preis: 1, schrott: 12, vor: 'heran', text: 'Reißt Schildträgern den Schild aus der Hand' },
   { id: 'luft', name: 'Luftfang', preis: 2, schrott: 16, vor: 'heran', text: 'In der Luft: Fängt hochgeschleuderte Gegner und reißt sie zu Boden' },
   { id: 'wirbel', name: 'Kettenwirbel', preis: 2, schrott: 20, vor: 'reiss', text: 'Hakentaste gleich noch einmal: Die Kette kreist und fegt alles ringsum weg' },
+];
+/** Meisterung im New Game Plus: jedes Stück bekommt mit Sternstahl eine neue Fähigkeit. wer: Gruppe, vor: nötige Vorstufe, waffe: nur mit dieser Waffe */
+export const MEISTER = [
+  { id: 'k1', wer: 'Eidbrecher', name: 'Klingenbogen', preis: 2, text: 'Jeder schwere Treffer schickt eine Schneide aus Luft nach vorn, durch alle Gegner' },
+  { id: 'k2', wer: 'Eidbrecher', name: 'Zweiter Schlag', preis: 3, vor: 'k1', text: 'Schwere Hiebe schlagen einen Wimpernschlag später noch einmal zu' },
+  { id: 'k3', wer: 'Eidbrecher', name: 'Sternfall', preis: 4, vor: 'k2', text: 'Neues Special: aufsteigen, Klingenregen auf alle, dann selbst einschlagen' },
+  { id: 'f1', wer: 'Schwingen', name: 'Langer Atem', preis: 2, text: 'Die Flugkraft reicht um die Hälfte länger' },
+  { id: 'f2', wer: 'Schwingen', name: 'Sturzflug', preis: 2, text: 'Schwerer Hieb aus dem Flug: Einschlag mit großer Druckwelle' },
+  { id: 'f3', wer: 'Schwingen', name: 'Federschweif', preis: 3, vor: 'f2', text: 'Ausweichen in der Luft wirft fünf Stahlfedern' },
+  { id: 's1', wer: 'Flügelschild', name: 'Spiegelfedern', preis: 2, text: 'Jede perfekte Parade antwortet mit sieben Federn' },
+  { id: 'h1', wer: 'Kettenhaken', name: 'Dreifachkette', preis: 2, text: 'Heranziehen holt bis zu drei Gegner auf einmal' },
+  { id: 'h2', wer: 'Kettenhaken', name: 'Ankerfall', preis: 2, text: 'Hinziehen endet mit einem Einschlag, der alles ringsum wegstößt' },
+  { id: 'w-nieten', waffe: 'nieten', name: 'Querschläger', preis: 2, text: 'Jeder Treffer springt auf den nächsten Gegner über' },
+  { id: 'w-klingen', waffe: 'klingen', name: 'Wiederkehr', preis: 2, text: 'Die Klingen fliegen zurück und schneiden ein zweites Mal' },
+  { id: 'w-harpune', waffe: 'harpune', name: 'Reißanker', preis: 2, text: 'Beim Treffer reißt sie alle Umstehenden zusammen' },
+  { id: 'w-schrot', waffe: 'schrot', name: 'Zweiter Lauf', preis: 2, text: 'Feuert sofort eine zweite Salve hinterher' },
+  { id: 'w-ladung', waffe: 'ladung', name: 'Streuladung', preis: 2, text: 'Zerplatzt in vier kleine Ladungen' },
+  { id: 'w-rad', waffe: 'rad', name: 'Zwillingsrad', preis: 2, text: 'Zwei Räder auf gekreuzten Bahnen' },
+  { id: 'w-speer', waffe: 'speer', name: 'Erdspalter', preis: 2, text: 'Unter der Flugbahn reißt der Boden auf' },
+  { id: 'w-schwarm', waffe: 'schwarm', name: 'Hetzschwarm', preis: 2, text: 'Jede Feder sucht nach dem Treffer ein zweites Ziel' },
 ];
 const K = (id, name, kurz, preis, text, pause) => ({ id, name, kurz, preis, text, pause });
 export const KUNST = [

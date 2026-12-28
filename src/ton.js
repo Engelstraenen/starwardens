@@ -129,6 +129,7 @@ export function sfx(n) {
   const r = (lo, hi) => R(lo, hi);
   switch (n) {
     case 'swing': if (s) { a.play('whoosh', { vol: .22, rate: r(.95, 1.25) }); } else a.noise(.18, 'bandpass', 3400, 700, .07, 1.2); break;
+    case 'fluegel': if (s) { a.play('whoosh', { vol: .3, rate: r(.44, .5) }); a.play('whoosh', { vol: .12, rate: r(.68, .76), at: .05 }); } a.noise(.3, 'lowpass', 520, 120, s ? .07 : .12); break;
     case 'swingH': if (s) { a.play('whoosh', { vol: .28, rate: r(.7, .82) }); a.play('arrow', { vol: .08, rate: .7 }); } else a.noise(.25, 'bandpass', 2400, 500, .08, 1.2); break;
     case 'hit': if (s) { a.play('clash', { vol: .2, rate: r(.75, 1) }); a.play('stab', { vol: .2, rate: r(.6, .8) }); a.play('slam', { vol: .1, rate: 1.4 }); a.tone(120, 55, .14, .05); } else { a.noise(.14, 'lowpass', 1400, 200, .14); a.tone(130, 50, .16, .09); } break;
     case 'hitH': if (s) { a.play('clash', { vol: .28, rate: r(.5, .65) }); a.play('rock', { vol: .12, rate: 1.2, dur: .6 }); a.play('slam', { vol: .2 }); } else { a.noise(.2, 'lowpass', 1200, 150, .16); a.tone(100, 40, .2, .1); } break;

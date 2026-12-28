@@ -119,11 +119,11 @@ export function baueFigur(name, o = {}) {
   F.frisch = () => { sch = null; };
   /** Körpergewicht: neigt sich ins Beschleunigen, Bremsen und in Kurven; Drehung federt nach; Kopf schaut voraus; Tuch und Mähne wehen nach */
   const L = { y: null, yv: 0, vx: 0, vz: 0, nx: 0, nz: 0, nvx: 0, nvz: 0, k: 0, w: new THREE.Vector3(), wv: new THREE.Vector3(), t: 0 };
-  F.schwer = (dt, blick, vx, vz, { neig = 1, extra = 0, w = 17 } = {}) => {
+  F.schwer = (dt, blick, vx, vz, { neig = 1, extra = 0, w = 17, vorn = 0 } = {}) => {
     if (L.y === null || dt > .2) { L.y = blick; L.yv = 0; } let d = (blick - L.y) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n, ziel = L.y + d; for (let i = 0; i < n; i++) { L.yv += ((ziel - L.y) * w * w - L.yv * 2 * w * .95) * h; L.y += L.yv * h; }
     root.rotation.y = L.y + extra; const c = Math.cos(-L.y), s = Math.sin(-L.y), lx = vx * c + vz * s, lz = -vx * s + vz * c, idt = 1 / Math.max(dt, .004), ax = Math.max(-40, Math.min(40, (lx - L.vx) * idt)), az = Math.max(-40, Math.min(40, (lz - L.vz) * idt)); L.vx = lx; L.vz = lz;
     const zx = Math.max(-.3, Math.min(.3, az * .006 + lz * .004)) * neig, zz = Math.max(-.26, Math.min(.26, -L.yv * Math.min(6, Math.hypot(vx, vz)) * .0052 - ax * .004)) * neig;
-    for (let i = 0; i < n; i++) { L.nvx += ((zx - L.nx) * 90 - L.nvx * 15) * h; L.nx += L.nvx * h; L.nvz += ((zz - L.nz) * 90 - L.nvz * 15) * h; L.nz += L.nvz * h; } halter.rotation.x = L.nx * .45; halter.rotation.z = L.nz * .7;
+    for (let i = 0; i < n; i++) { L.nvx += ((zx - L.nx) * 90 - L.nvx * 15) * h; L.nx += L.nvx * h; L.nvz += ((zz - L.nz) * 90 - L.nvz * 15) * h; L.nz += L.nvz * h; } halter.rotation.x = L.nx * .45 + vorn; halter.rotation.z = L.nz * .7;
     L.k += (Math.max(-.5, Math.min(.5, d * .9 + L.yv * .035)) - L.k) * (1 - Math.exp(-dt * 12)); const drauf = (b, a, x) => { if (G[b]) G[b].quaternion.premultiply(q1.setFromAxisAngle(v1.set(0, 1, 0), a)).premultiply(q1.setFromAxisAngle(v1.set(1, 0, 0), x)); }; drauf('spine002', L.k * .22 * neig, L.nx * .35); drauf('spine003', L.k * .22 * neig, L.nx * .3); drauf('neck', L.k * .3 * neig, -L.nx * .35); drauf('head', L.k * .3 * neig, -L.nx * .3);
     v1.set(-lx * .05 - L.yv * .03, Math.abs(lz) * .012, -lz * .052).clampLength(0, .42); for (let i = 0; i < n; i++) { kw.copy(v1).sub(L.w).multiplyScalar(110).addScaledVector(L.wv, -9.5); L.wv.addScaledVector(kw, h); L.w.addScaledVector(L.wv, h); } L.t += dt; const wk = ZG ? .3 : 1; wehen.value.set(L.w.x * wk, L.w.y * wk, L.w.z * wk, L.t % 600);
     if (ZG && !weit) { root.updateMatrixWorld(true); ZG.update(dt, Math.hypot(vx, vz) > .4); }
@@ -160,6 +160,8 @@ export function baueFigur(name, o = {}) {
     G.hips.position.y += (Math.max(G.hips.position.y, pos.hips.y + .02) - G.hips.position.y) * w; G.hips.position.x *= 1 - w * .5; G.hips.position.z += (Math.min(G.hips.position.z, .16) - G.hips.position.z) * w;
     for (const s of ['L', 'R']) { const h = s === v ? 1 : 3, z = s === 'L' ? 1 : -1; kq.copy(yq).multiply(q1.setFromAxisAngle(EZ, z * p[5] * GR)).multiply(q2.setFromAxisAngle(EX, -p[h] * GR)); G['thigh' + s].quaternion.slerp(kr.copy(G.hips.quaternion).invert().multiply(kq), w); G['shin' + s].quaternion.slerp(q1.setFromAxisAngle(EX, p[h + 1] * GR), w); G['foot' + s].quaternion.slerp(q1.setFromAxisAngle(EX, p[6] * GR), w); }
   };
+  /** Arme im Flug: um die Längsachse des Körpers heben (+) oder senken, beide Seiten gleich */
+  F.arme = (a, vor = 0) => { if (Math.abs(a) + Math.abs(vor) < .002) return; root.updateMatrixWorld(true); root.getWorldQuaternion(q2); for (const [n, z] of [['upper_armL', 1], ['upper_armR', -1]]) { const b = G[n]; if (!b) continue; b.parent.getWorldQuaternion(q1).premultiply(kq.copy(q2).invert()); kr.setFromAxisAngle(EZ, a * z).multiply(yq.setFromAxisAngle(EX, vor)); b.quaternion.premultiply(q1.clone().invert().multiply(kr).multiply(q1)); } };
   /** Stehende Füße an der Welt festhalten, solange sie den Boden berühren und die Figur sich nicht weit entfernt */
   const fest = { L: null, R: null }; F.stand = (boden, an) => {
     if (!an) { fest.L = fest.R = null; return; } root.updateMatrixWorld(true);

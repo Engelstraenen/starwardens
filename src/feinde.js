@@ -59,9 +59,24 @@ export const SCHLAEGE = {
   wsturz: { moves: ['ueberkopf'], zeiten: [1.05], dauer: 1.7, s: 35, sprung: true, kreis: 4.8, rot: true },
   wkreis: { moves: ['wirbel', 'wirbel'], zeiten: [1, 1.6], dauer: 2.3, s: 27, lauf: 5, anlauf: .5, rot: true, kreis: 4.6, folgt: true, dreht: true },
 };
+/** Neue Bossattacken im New Game Plus. ring: Bodenwelle zum Überspringen, bahn: Risse in Linien, hagel: Einschläge ums Ziel, faecher: Stahlfedern (parierbar), schatten: taucht hinter Solaris auf.
+ *  name und rat erscheinen beim ersten Mal */
+export const PLUS = {
+  beben: { moves: ['fallbeil', 'fallbeil', 'fallbeil'], zeiten: [1.15, 1.85, 2.55], dauer: 3.3, s: 26, lauf: 0, kreis: 4, rot: true, ring: true, name: 'Dreifachbeben', rat: 'Spring über jede Bodenwelle' },
+  schuldspur: { moves: ['fallbeil'], zeiten: [1.05], dauer: 2.3, s: 24, lauf: 0, rot: true, kreis: 3, bahn: 3, name: 'Schuldspur', rat: 'Lauf zwischen die Risse' },
+  kettenregen: { moves: ['wirbel'], zeiten: [1], dauer: 2.6, s: 20, lauf: 0, rot: true, kreis: 3.4, hagel: 8, name: 'Kettenregen', rat: 'Bleib in Bewegung, die Kreise zeigen den Einschlag' },
+  doppelzug: { moves: ['wurf', 'wurf'], zeiten: [.95, 1.8], dauer: 2.4, s: 13, lauf: 0, zug: 18, name: 'Doppelzug', rat: 'Zweimal parieren' },
+  federsturm: { moves: ['halbmond', 'halbmond2', 'halbmond'], zeiten: [.8, 1.3, 1.8], dauer: 2.6, s: 15, lauf: 0, faecher: 5, name: 'Federsturm', rat: 'Pariere eine Feder, sie fliegt zurück' },
+  abloesung: { moves: ['slash1', 'halbmond2'], zeiten: [1.05, 1.6], dauer: 2.3, s: 26, lauf: 5, r: 2.5, schatten: true, name: 'Wachablösung', rat: 'Er taucht hinter dir auf. Dreh dich um und pariere' },
+  sichelflug: { moves: ['kreuz1', 'halbmond'], zeiten: [.75, 1.2], dauer: 1.9, s: 14, lauf: 0, faecher: 7, name: 'Sichelflug', rat: 'Pariere oder weiche seitlich aus' },
+  sturmhagel: { moves: ['ueberkopf'], zeiten: [.9], dauer: 2.2, s: 21, lauf: 0, rot: true, kreis: 3, hagel: 10, name: 'Sturmhagel', rat: 'Die Kreise zeigen, wo es einschlägt' },
+};
+const PLUSWAHL = { eintreiber: d => d < 8 ? ['beben', 'schuldspur'] : ['schuldspur'], kettenwart: () => ['kettenregen', 'doppelzug'], waechter: () => ['federsturm', 'abloesung'], kraehe: () => ['sichelflug', 'sturmhagel'] };
+Object.assign(SCHLAEGE, PLUS);
 /** Welcher Angriff passt zu Typ, Abstand und Phase? */
 export function waehle(g, d) {
   const w = Math.random(), t = g.typ;
+  if (g.plus && PLUSWAHL[t] && !g.warNeu && Math.random() < (g.p2 ? .75 : .55)) { const l = PLUSWAHL[t](d); g.warNeu = true; return g.letzteNeu = l.length > 1 ? l.find(x => x !== g.letzteNeu) : l[0]; } g.warNeu = false;
   if (t === 'schuetze') return 'schuss'; if (t === 'schwer') return w < .42 ? 'stampf' : 'wucht'; if (t === 'schild') return w < .55 ? 'schildstoss' : 'hieb';
   if (t === 'klinge') return d > 3.2 ? 'satz' : 'klingen'; if (t === 'spreng') return 'zuend'; if (t === 'trommel') return d < 3 && w < .6 ? 'hieb' : 'trommeln';
   if (t === 'eintreiber') { if (d > 9) return w < .6 ? 'ansturm' : 'erdschlag'; return w < .5 ? 'hack' : w < (g.p2 ? .8 : .74) ? 'erdschlag' : 'ansturm'; }

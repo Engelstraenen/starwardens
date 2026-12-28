@@ -23,6 +23,7 @@ const Z = {
   bastion: P('M23 6C12 7 5 15 5 28l5-3-1 9 6-4 1 9 7 5zM25 6c11 1 18 9 18 22l-5-3 1 9-6-4-1 9-7 5z'),
   gravity: L('M24 24c2-4 8-2 7 4-1 7-12 9-17 2C8 21 15 9 26 9c12 0 19 10 17 21', 3.6) + '<circle cx="24" cy="25" r="3.600"/>' + P('M4 8l9 3-6 6zM5 42l3-9 6 6zM44 45l-9-3 6-6z', m),
   orbital: P('M24 46l-8-16h5V14h6v16h5z') + L('M10 4l4 14M38 4l-4 14M24 2v6', 3, m) + L('M4 40c4 5 9 6 12 6M44 40c-4 5-9 6-12 6', 3),
+  sternfall: g('rotate(180 24 24) translate(9 -2) scale(.62)', klinge) + L('M8 4v15M40 4v15M4 12v8M44 12v8', 3, m) + L('M7 44c9-7 25-7 34 0', 3.2),
   comet: g('rotate(45 24 24)', P('M24 0l7 15-4 5v5h-6v-5l-4-5z') + L('M24 29v17M17 25v13M31 25v13', 3, m)),
   feathers: g('rotate(-32 24 46) translate(5 5) scale(.8)', feder) + g('rotate(32 24 46) translate(5 5) scale(.8)', feder) + g('translate(4.500 0) scale(.82)', feder),
   oath: P('M24 1l5 6-1 11-5 4 4 4-1 4h-6L18 7z') + P('M12 31h24v4h-9v5h-6v-5h-9z') + L('M24 41l-3 5M12 41l-6 5M36 41l6 5', 3, m) + L('M33 12l6-4M34 20l8 1', 2.6),
