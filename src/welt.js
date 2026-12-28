@@ -1,4 +1,5 @@
 // KHEPRI – nach Serienbibel V27, Tafel Welten I (image114) und Schienengleiter (image93)
+import { NACHT } from './wetter.js';
 import * as THREE from 'three';
 import { punktlicht } from './licht.js';
 import { noise3, fbm3, seeded, noiseTex, rockGeo, particleField, chain, WIND } from './kit/realism.js';
@@ -47,7 +48,7 @@ export const bodenBei = (x, z, y) => { let h = hoehe(x, z); for (const s of STEG
 export const ORT = { start: [0, -8], markt: [0, -46], kante: -112, drueben: -164, hof: [0, -215], tor: -282, arena: [0, -352], arenaR: 58 };
 export const mitte = z => (z > -120 ? 9 * sin(z * .035) * sst(0, -40, z) : 0) + (z < -164 && z > -290 ? 7 * sin((z + 164) * .05) : 0);
 
-function breite(z) {
+export function breite(z) {
   let w = lerp(26, 36, sst(-20, -45, z)); w = lerp(w, 21, sst(-76, -100, z)); w = lerp(w, 30, sst(-160, -185, z)); w = lerp(w, 40, sst(-190, -210, z)); w = lerp(w, 13, sst(-245, -278, z));
   if (z < -285) { const d = z - ORT.arena[1]; w = max(z > -300 ? 13 : 0, Math.sqrt(max(0, 66 * 66 - d * d))); }
   return w;
@@ -85,7 +86,7 @@ export function hoehe(x, z) {
   if (z < -104 && z > -172 && x > -6 && x < 14) for (const k of BRUECKE) if (klotzAb(k, x, z) < 0) y = max(y, k[4]);
   return y;
 }
-const imBau = (x, z) => KLOTZ.some(k => klotzAb(k, x, z) < 1.8) || x < -44 && schachtAb(x, z) < 3;
+export const imBau = (x, z) => KLOTZ.some(k => klotzAb(k, x, z) < 1.8) || x < -44 && schachtAb(x, z) < 3;
 export const schlucht = z => z < ORT.kante - 2 && z > ORT.drueben + 2;
 
 const R = seeded(4711), rr = (a, b) => a + R() * (b - a);
@@ -110,9 +111,9 @@ function tafelberg(r, h, seed, seg = 90) {
 }
 
 export function himmel() {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: noiseTex() }, t: { value: 0 }, sd: { value: SONNE.clone().normalize() } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: noiseTex() }, t: { value: 0 }, sd: { value: SONNE.clone().normalize() }, na: NACHT.an, bl: NACHT.blitz },
     vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `uniform sampler2D n;uniform float t;uniform vec3 sd;varying vec3 d;
+    fragmentShader: `uniform sampler2D n;uniform float t,na,bl;uniform vec3 sd;varying vec3 d;
       float f(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*texture2D(n,p).r;p=p*2.07+vec2(.31,.17);a*=.5;}return s/.97;}
       void main(){vec3 r=normalize(d);float h=max(r.y,0.);vec2 p=r.xz/(h+.16)*.055+vec2(t*.0011,t*.0004);
         float w=f(p*.5+.2),c=f(p+vec2(w,-w)*.09),c2=f(p+sd.xz*.018+vec2(w,-w)*.09);float dn=smoothstep(.36,.68,c),li=clamp(.5+(c-c2)*5.5,0.,1.);
@@ -120,6 +121,9 @@ export function himmel() {
         vec3 wolke=mix(vec3(.13,.135,.165),mix(vec3(.62,.54,.49),vec3(1.75,1.15,.68),nah),li)*(.7+.65*(1.-dn));wolke+=vec3(1.6,.95,.5)*pow(s,10.)*(1.-dn)*.9;
         float dk=smoothstep(.42,.80,w*.45+c*.65);wolke*=1.-dk*.45*(1.-nah*.6);
         vec3 o=mix(frei,wolke,dn*.94);o=mix(mix(vec3(.40,.345,.30),vec3(.98,.66,.41),pow(s,3.)),o,smoothstep(-.02,.17,r.y+(w-.5)*.05));o+=vec3(5.,3.3,1.9)*pow(s,700.)*(1.-dn*.6)+vec3(1.,.66,.36)*pow(s,60.)*.7*(1.-dn*.5);
+        if(na>0.){vec3 fr=mix(vec3(.075,.10,.135),vec3(.016,.027,.05),smoothstep(0.,.55,h))+vec3(.30,.40,.55)*pow(s,9.)*.8,wo=mix(vec3(.022,.029,.04),mix(vec3(.12,.155,.20),vec3(.62,.76,.95),pow(s,5.)),li)*(.75+.55*(1.-dn));
+          vec3 e=mix(fr,wo,dn*.92);e=mix(mix(vec3(.115,.105,.11),vec3(.24,.16,.10),smoothstep(.55,.2,w)),e,smoothstep(-.02,.2,r.y+(w-.5)*.06));e+=vec3(3.2,3.7,4.4)*smoothstep(.99915,.99945,s)*(1.-dn*.75)+vec3(.34,.44,.6)*pow(s,120.)*(1.-dn*.5);
+          e+=vec3(.55,.68,.95)*bl*(.25+1.1*li*dn)*(.5+.8*c);o=mix(o,e,na);}
         gl_FragColor=vec4(o,1.);}` });
   const k = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), m); k.frustumCulled = false; k.renderOrder = -10; k.userData.noEnhance = true; return k;
 }
@@ -163,6 +167,7 @@ function foerderturm(b, h, w = 5) {
 function plane3(w, d, durch, seed) { // Zeltbahn mit Durchhang und Zipfeln
   const g = new THREE.PlaneGeometry(w, d, 22, 16).rotateX(-PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w * 2, v = p.getZ(i) / d * 2, e = max(abs(u), abs(v)); p.setY(i, -durch * (1 - u * u) * (1 - v * v * .5) + durch * .9 * abs(u * v) - (e > .93 ? .32 + noise3(u * 9, seed, v * 9) * .4 : 0) + (noise3(u * 4, seed, v * 4) - .5) * .28); }
+  { const l = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) l.set([g.attributes.uv.getX(i) * 2 - 1, g.attributes.uv.getY(i) * 2 - 1, seed % 17 + .5, Math.min(w, d)], i * 4); g.setAttribute('pl', new THREE.BufferAttribute(l, 4)); }   // Lage im Tuch, damit nur die Fläche schlägt und die Ecken halten
   g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(g.attributes.uv.array, (v, i) => v * (i % 2 ? d : w) * .45), 2)); g.computeVertexNormals(); return g;
 }
 function stand(b, lichter, x, z, rot, tuch) {
@@ -376,7 +381,7 @@ export function baueWelt(scene) {
     for (const g of W.winde) g.takt(t);
     W.t += dt; W.himmel.material.uniforms.t.value = t; W.zug.position.x = ((W.t * 17 + 60) % 620) - 270; 
     if (!(W.lt > t)) { W.lt = t + .4; W.lichter.sort((a, b) => a.distanceToSquared(f) - b.distanceToSquared(f)); W.lampen.forEach((l, i) => { const p = W.lichter[i]; p && l.position.copy(p); }); }
-    W.lampen.forEach((l, i) => { l.intensity = 26 * (.9 + .1 * sin(t * 9 + i * 2.1) * sin(t * 5.3 + i)); });
+    W.lampen.forEach((l, i) => { l.intensity = (26 + 34 * NACHT.an.value) * (.9 + .1 * sin(t * 9 + i * 2.1) * sin(t * 5.3 + i)); });
   };
   /** Steilwände: p kam von (x0, z0). Zu steil heißt entlanggleiten oder stehen bleiben */
   W.wand = (p, x0, z0) => {

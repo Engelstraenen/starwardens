@@ -2,6 +2,7 @@
 // 11 Techniken: 1 Displacement · 2 Fraktalbäume · 3 Alpha-Masken · 4 prozedurale Texturen · 5 weiche Schatten (PCSS)
 // 6 Ambient Occlusion (GTAO) · 7 planare Spiegelung · 8 Flow Map · 9 Partikel · 10 volumetrisches Licht · 11 Bloom
 // Regeln: installSoftShadows() VOR dem ersten Rendern aufrufen, Materialien nur mit cloneMat() kopieren.
+import { NACHT, PFUETZE } from '../wetter.js';
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -195,7 +196,7 @@ export function installSoftShadows(renderer, { blockers = 8, samples = 14 } = {}
 /** Wucht eines Treffers: x, y = Bildpunkt des Einschlags (0..1), z = Stärke der Unschärfe zum Einschlag hin */
 export const WUCHT = { value: new THREE.Vector3(.5, .5, 0) };
 export class AtmospherePass extends Pass {
-  constructor(composer, camera, sun, { scale = .5, steps = 12, slices = 2, aoSteps = 4, radius = .9, maxLights = 6, height = 3.5, noise = true } = {}) {
+  constructor(composer, camera, sun, { scale = .5, steps = 12, slices = 2, aoSteps = 4, radius = .9, maxLights = 6, height = 3.5, noise = true, spiegel = 16 } = {}) {
     super(); this.cam = camera; this.sun = sun; this.scale = scale; this.maxLights = maxLights; this.lights = []; this.sz = new THREE.Vector2();
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -229,12 +230,22 @@ export class AtmospherePass extends Pass {
         // --- Lichthof der Punktlichter: exaktes Integral entlang des Strahls ---
         for(int i=0;i<${maxLights};i++){if(lP[i].w<=0.)continue;vec3 q=ro-lP[i].xyz;float b=dot(rd,q),c=dot(q,q),s=inversesqrt(max(c-b*b,.03)),d=sqrt(max(c-b*b,0.));sc+=lC[i]*s*(atan((L+b)*s)-atan(b*s))*glow*.011*smoothstep(lP[i].w,0.,d);}
         gl_FragColor=vec4(sc,ao);}` });
-    this.cu = { tDiffuse: { value: null }, tA: { value: null }, tD: this.u.tD, hp: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, ao: { value: 1 }, vol: { value: 1 }, wu: WUCHT };
+    this.cu = { tDiffuse: { value: null }, tA: { value: null }, tD: this.u.tD, hp: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, ao: { value: 1 }, vol: { value: 1 }, wu: WUCHT, nass: NACHT.an, nt: NACHT.t, tN: this.u.tN, iP: this.u.iP, cW: this.u.cW, pM: { value: camera.projectionMatrix } };
     this.comp = new THREE.ShaderMaterial({ uniforms: this.cu, vertexShader: vs, depthTest: false, depthWrite: false, fragmentShader: `
-      uniform sampler2D tDiffuse,tA,tD;uniform vec2 hp,nf;uniform float ao,vol;uniform vec3 wu;varying vec2 vUv;float lin(vec2 u){float z=texture2D(tD,u).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
+      uniform sampler2D tDiffuse,tA,tD;uniform vec2 hp,nf;uniform float ao,vol,nass,nt;uniform vec3 wu;uniform sampler2D tN;uniform mat4 iP,cW,pM;varying vec2 vUv;${PFUETZE}vec3 sicht(vec2 u){vec4 p=iP*vec4(vec3(u,texture2D(tD,u).r)*2.-1.,1.);return p.xyz/p.w;}
+      float lin(vec2 u){float z=texture2D(tD,u).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
       void main(){vec4 c=texture2D(tDiffuse,vUv);if(wu.z>.002){float fa=c.a;vec2 zu=(wu.xy-vUv)*wu.z*.22*smoothstep(.03,.4,distance(vUv,wu.xy));float ko=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);for(int i=1;i<8;i++)c+=texture2D(tDiffuse,vUv+zu*(float(i)-.5+ko*.8)/7.);c*=.125;c.a=fa;c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.6,.1)))*.82,min(.25,wu.z*.3)*smoothstep(3.,1.,c.r));}float z=lin(vUv),w=0.;vec4 s=vec4(0.);vec2 kM=(floor(vUv/hp)+.5)*hp;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 u=kM+vec2(x,y)*hp;float k=1./(.02+max(0.,abs(lin(u)-z)/z-.02)*14.);s+=texture2D(tA,u)*k;w+=k;}s/=w;
       float l=dot(c.rgb,vec3(.3,.6,.1)),a=mix(1.,s.a,ao*(1.-smoothstep(.7,2.2,l)));
-      c.rgb*=mix(vec3(a),vec3(1.),a*(1.-a)*.35);c.rgb+=s.rgb*vol*(1.-.85*smoothstep(.60,.68,c.a)*(1.-smoothstep(.82,.90,c.a)));gl_FragColor=c;}` });
+      c.rgb*=mix(vec3(a),vec3(1.),a*(1.-a)*.35);c.rgb+=s.rgb*vol*(1.-.85*smoothstep(.60,.68,c.a)*(1.-smoothstep(.82,.90,c.a)));
+      // Spiegelbild im Wasser: wo nasser Boden liegt, den gespiegelten Sehstrahl durchs Bild verfolgen
+      if(nass>.5&&c.a>.95&&z<70.){vec3 P=sicht(vUv);vec2 h=hp*.5;vec3 a1=sicht(vUv+vec2(h.x,0.))-P,a2=P-sicht(vUv-vec2(h.x,0.)),b1=sicht(vUv+vec2(0.,h.y))-P,b2=P-sicht(vUv-vec2(0.,h.y));
+        vec3 G=normalize((cW*vec4(cross(abs(a1.z)<abs(a2.z)?a1:a2,abs(b1.z)<abs(b2.z)?b1:b2),0.)).xyz),W=(cW*vec4(P,1.)).xyz;float m=pfuetze(tN,W.xz)*smoothstep(.93,.985,G.y);
+        if(m>.02){vec2 we=(texture2D(tN,W.xz*.35+nt*vec2(.05,.09)).gb+texture2D(tN,W.xz*.8-nt*vec2(.08,.04)).gb-1.004)*.075;vec3 N=normalize((vec4(we.x,1.,we.y,0.)*cW).xyz),I=normalize(P),R=reflect(I,N);float st=.35+z*.03,ko=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453),l=st*(.7+ko*.3);vec3 t=vec3(0.);float k=0.;
+          for(int i=0;i<${spiegel};i++){vec3 Q=P+R*l;vec4 e=pM*vec4(Q,1.);vec2 u=e.xy/e.w*.5+.5;if(e.w<=0.||u.x<0.||u.x>1.||u.y<0.||u.y>1.)break;float g=-Q.z-lin(u);
+            if(g>0.&&g<st*2.2+l*.12){float lo=l-st,hi=l;for(int j=0;j<4;j++){float q=(lo+hi)*.5;vec3 T=P+R*q;vec4 f=pM*vec4(T,1.);vec2 y=f.xy/f.w*.5+.5;if(-T.z-lin(y)>0.){hi=q;u=y;}else lo=q;}vec2 r=smoothstep(vec2(0.),vec2(.08),u)*smoothstep(vec2(1.),vec2(.92),u);t=min(texture2D(tDiffuse,u).rgb,vec3(6.));k=r.x*r.y;break;}
+            l+=st;st*=1.28;}
+          float fr=.16+.84*pow(1.-clamp(-dot(I,N),0.,1.),3.);c.rgb=mix(c.rgb,t,k*m*fr*.9*(1.-smoothstep(45.,70.,z)));}}
+      gl_FragColor=c;}` });
     this.q = new FullScreenQuad(this.calc); this.q2 = new FullScreenQuad(this.comp); this._v = new THREE.Vector3(); this.setSize(composer.renderTarget1.width, composer.renderTarget1.height);
   }
   setSize(w, h) { this.rt.setSize(Math.max(8, w * this.scale | 0), Math.max(8, h * this.scale | 0)); this.u.px.value.set(1 / this.rt.width, 1 / this.rt.height); this.cu.hp.value.copy(this.u.px.value); }

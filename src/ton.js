@@ -58,6 +58,8 @@ export const AU = {
     this.heart = this.play('heart', { loop: true, vol: 0, bus: 'amb' });
     const gust = () => { if (!this.c) return; this.play('wind', { vol: R(.05, .1), bus: 'amb', rate: R(.8, 1.05), fade: 1.2 }); setTimeout(gust, R(9000, 20000)); }; setTimeout(gust, 4000);
   },
+  /** Regen: helles Rauschen mit dumpfem Prasseln darunter */
+  regen(an) { const c = this.c; if (!c || !this.nb || !this.bus.amb || !this.rg && !an) return; if (!this.rg) { const g = c.createGain(); g.gain.value = 0; g.connect(this.bus.amb); for (const [typ, f, v, r] of [['highpass', 3200, .05, 1], ['bandpass', 620, .085, .8]]) { const s = c.createBufferSource(), q = c.createBiquadFilter(), k = c.createGain(); s.buffer = this.nb; s.loop = true; s.playbackRate.value = r; q.type = typ; q.frequency.value = f; q.Q.value = .5; k.gain.value = v; s.connect(q); q.connect(k); k.connect(g); s.start(); } this.rg = { g }; } if (this.rg.an !== an) { this.rg.an = an; this.rg.g.gain.setTargetAtTime(an ? 1 : 0, c.currentTime, .9); } },
   /** Aufwind: tiefes Rauschen und ein pfeifender Zweiklang. nah 0 bis 1, drin = Solaris wird getragen */
   windNah(nah, drin) { const c = this.c; if (!c || !this.nb || !this.bus.amb) return; if (!this.auf) { if (nah < .01) return;
       const g = c.createGain(), pf = c.createGain(), bp = c.createBiquadFilter(), n = c.createBufferSource(); g.gain.value = 0; pf.gain.value = 0; n.buffer = this.nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .9; n.connect(bp); bp.connect(g); n.start();
@@ -129,6 +131,7 @@ export function sfx(n) {
   const r = (lo, hi) => R(lo, hi);
   switch (n) {
     case 'swing': if (s) { a.play('whoosh', { vol: .22, rate: r(.95, 1.25) }); } else a.noise(.18, 'bandpass', 3400, 700, .07, 1.2); break;
+    case 'donner': a.noise(2.6, 'lowpass', 190, 45, .3, .5); a.noise(1.1, 'lowpass', 420, 90, .1, .6, .12); break;
     case 'fluegel': if (s) { a.play('whoosh', { vol: .3, rate: r(.44, .5) }); a.play('whoosh', { vol: .12, rate: r(.68, .76), at: .05 }); } a.noise(.3, 'lowpass', 520, 120, s ? .07 : .12); break;
     case 'swingH': if (s) { a.play('whoosh', { vol: .28, rate: r(.7, .82) }); a.play('arrow', { vol: .08, rate: .7 }); } else a.noise(.25, 'bandpass', 2400, 500, .08, 1.2); break;
     case 'hit': if (s) { a.play('clash', { vol: .2, rate: r(.75, 1) }); a.play('stab', { vol: .2, rate: r(.6, .8) }); a.play('slam', { vol: .1, rate: 1.4 }); a.tone(120, 55, .14, .05); } else { a.noise(.14, 'lowpass', 1400, 200, .14); a.tone(130, 50, .16, .09); } break;

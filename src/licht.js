@@ -9,6 +9,6 @@ export function lichtvorrat(scene, n) {
   return fokus => {
     liste.length = 0; for (const l of QUELLEN) { if (l.intensity <= 0) continue; if (!drin(l)) continue; l.getWorldPosition(v); const d = v.distanceTo(fokus); l.userData.w = l.intensity / (6 + d * d) * (d > 70 ? 0 : 1); liste.push(l); }
     liste.sort((a, b) => b.userData.w - a.userData.w);
-    vorrat.forEach((o, i) => { const l = liste[i]; if (!l || !l.userData.w) { o.intensity = 0; return; } l.getWorldPosition(o.position); o.color.copy(l.color); o.intensity = l.intensity; o.distance = l.distance; o.decay = l.decay; });
+    vorrat.forEach((o, i) => { const l = liste[i]; if (!l || !l.userData.w) { o.intensity = 0; return; } l.getWorldPosition(o.position); o.color.copy(l.color); o.intensity = l.intensity; o.distance = l.distance; o.decay = l.decay; o.userData.hof = l.userData.hof ?? 1; });
   };
 }

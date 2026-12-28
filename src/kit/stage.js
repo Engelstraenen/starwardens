@@ -42,7 +42,7 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   // Nur das Szenenbild wird mehrfach abgetastet (Kantenglättung), die Nachbearbeitung läuft auf einfachen Bildern
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType })); composer.renderTarget2.samples = 4; composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.x, size.y); const bild1 = composer.renderTarget1, bild2 = composer.renderTarget2;
   composer.addPass(new RenderPass(scene, camera));
-  const atmos = new AtmospherePass(composer, camera, sun, low ? { steps: 7, slices: 1, maxLights: 5 } : { steps: 12, slices: 2, maxLights: 8 }); atmos.u.haze.value = haze; atmos.u.glow.value = glow; atmos.u.sCol.value.set(sky); atmos.cu.ao.value = ao; composer.addPass(atmos);
+  const atmos = new AtmospherePass(composer, camera, sun, low ? { steps: 7, slices: 1, maxLights: 5, spiegel: 9 } : { steps: 12, slices: 2, maxLights: 8 }); atmos.u.haze.value = haze; atmos.u.glow.value = glow; atmos.u.sCol.value.set(sky); atmos.cu.ao.value = ao; composer.addPass(atmos);
   const bl = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), bloom, bloomRadius, threshold); composer.addPass(bl);
   // Der Glanz darf den Alphakanal nicht anfassen: dort steht, was Figur ist
   Object.assign(bl.blendMaterial, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
@@ -51,7 +51,7 @@ export function realism(renderer, scene, camera, { sun, look = 'wet', moss = 0, 
   const mal = new Malpass(atmos, { vignette }); composer.addPass(mal);
   // nächste Lichter für die Lichthöfe im Dunst; neue Lichter: fx.refresh()
   let lamps = [], level = 0, last = 0, acc = 0, n = 0; const p = new THREE.Vector3(), f = new THREE.Vector3(), proxy = [];
-  const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
+  const refresh = () => { lamps = []; scene.traverse(o => { if ((o.isPointLight || o.isSpotLight) && o.layers.test(camera.layers)) lamps.push(o); }); proxy.length = 0; lamps.forEach(l => proxy.push({ l, position: new THREE.Vector3(), d: 0, get color() { return l.color; }, get intensity() { return l.visible ? l.intensity * (l.userData.hof ?? 1) : 0; }, get distance() { return l.distance || 12; } })); }; refresh();
   const grund = renderer.getPixelRatio(), stufen = low ? [grund, 1.5, 1.3, 1.15, 1] : [grund, 1.4, 1.2, 1.05, .9], dichte = v => composer.setPixelRatio(v);   // die Leinwand bleibt scharf, nur die Szene wird kleiner gerechnet
   // Schatten nie ganz abschalten: das würde alle Shader neu bauen und das Spiel anhalten. Stattdessen seltener zeichnen
   let takt = 1, bildNr = 0; // Dunst und Verschattung bleiben immer an, sonst kippt das Bild ins Dunkle; das Bild wird nie gröber als ein Bildpunkt je CSS-Punkt
