@@ -9,7 +9,7 @@ export function baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, pla
     ['Laufen', () => taste('Mit WASD laufen', 'Mit dem linken Stick laufen', 'Links auf dem Bildschirm ziehen'), dt => (z.a = (z.a || 0) + Math.hypot(H.v.x, H.v.z) * dt) / 6, []],
     ['Umsehen', () => taste('Mit der Maus umsehen', 'Mit dem rechten Stick umsehen', 'Rechts auf dem Bildschirm ziehen'), () => { const d = Math.abs(S.yaw - yaw); yaw = S.yaw; return (z.a = (z.a || 0) + Math.min(.3, d)) / 1.2; }, []],
     ['Springen', () => taste('Leertaste, zweimal springen', 'A, zweimal springen', '[[sprung]] zweimal antippen'), () => { if (!H.boden && H.spruenge > 0 && !z.l) z.a = (z.a || 0) + 1; z.l = !H.boden; return (z.a || 0) / 2; }, ['sprung']],
-    ['Ausweichen', () => taste('Umschalt: zweimal ausweichen', 'B: zweimal ausweichen', '[[dash]] zweimal antippen'), () => { if (H.dash > 0 && !z.d) z.a = (z.a || 0) + 1; z.d = H.dash > 0; return (z.a || 0) / 2; }, ['dash']],
+    ['Ausweichen', () => taste('Umschalt: kurzer Schritt. Doppelt antippen: Rolle', 'B: kurzer Schritt. Doppelt antippen: Rolle', '[[dash]]: kurzer Schritt. Doppelt antippen: Rolle'), () => { if (H.dash > 0) z.a = 1; if (H.rollt) z.r = 1; return ((z.a || 0) + (z.r || 0)) / 2; }, ['dash']],
     ['Leichte Hiebe', () => taste('Dreimal Linksklick', 'Dreimal X', 'Dreimal [[schlag]]'), kette('LLL'), ['schlag'], { f: 'LLL' }],
     ['Schwere Hiebe', () => taste('Zweimal Rechtsklick', 'Zweimal Y', 'Zweimal [[charge]]'), kette('SS'), ['charge'], { f: 'SS' }],
     ['Mischen', () => 'Zwei leichte, dann ein schwerer. Jede Mischung ist eine eigene Kombo.', kette('LLS'), ['schlag', 'charge'], { f: 'LLS' }],
@@ -37,4 +37,37 @@ export function baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, pla
     const f = Math.min(1, LEKTION[nr][2](dt) || 0); balken.style.transform = `scaleX(${f})`; if (f >= 1) { pause = 1.1; E.classList.add('ok'); titel.textContent = 'Geschafft'; knoepfe([]); ton('level'); FX.welle(H.pos, 2.6, .5); }
   };
   L.nr = () => nr; L.weiter = weiter; return L;
+}
+
+/** Lotse: zeigt im laufenden Spiel genau eine Lektion, und zwar dann, wenn sie gebraucht wird. Das Spiel läuft weiter. Wer sie ausführt, hat sie gelernt */
+export function baueLotse({ H, S, G, F, ton, taste, symbolText, zeichen, stoert }) {
+  const E = document.createElement('div'); E.className = 'lektion lotse'; E.innerHTML = '<b></b><p></p><div class="kette"></div><div class="fort"><i></i></div>'; document.body.append(E);
+  const [titel, text, folge, balken] = ['b', 'p', '.kette', '.fort i'].map(q => E.querySelector(q)), RANG = { markt: 0, marktKampf: 1, eintreiber: 2, bruecke: 3 }, rang = () => RANG[S.phase] ?? 4, nah = (r, f) => G.liste.some(g => !g.tot && !g.weg && (!f || f(g)) && Math.hypot(g.pos.x - H.pos.x, g.pos.z - H.pos.z) < r), ruhig = () => !H.kampf && H.boden && !nah(22), hat = f => H.kette.endsWith(f) || (H.letzteZeit > 0 && H.letzte.endsWith(f));
+  let z = {}, l = null, zeit = 0, warte = .8, ok = 0, yaw = 0, phase = ''; const mal = {};
+  // [Kennung, Titel, Text, wann, Fortschritt 0 bis 1, Tasten am Handy, Tastenfolge]
+  const ALLE = [
+    ['laufen', 'Laufen', () => taste('Mit WASD laufen', 'Mit dem linken Stick laufen', 'Links auf dem Bildschirm ziehen'), () => S.phase === 'markt', dt => (z.a = (z.a || 0) + Math.hypot(H.v.x, H.v.z) * dt) / 4, []],
+    ['umsehen', 'Umsehen', () => taste('Mit der Maus umsehen', 'Mit dem rechten Stick umsehen', 'Rechts auf dem Bildschirm ziehen'), () => S.phase === 'markt', () => { const d = Math.abs(S.yaw - yaw); yaw = S.yaw; return (z.a = (z.a || 0) + Math.min(.3, d)) / .7; }, []],
+    ['vollstrecken', 'Vollstrecken', () => 'Er kniet. Geh hin und schlag zu.', () => nah(12, g => g.z === 'gebrochen'), () => H.opfer ? 1 : 0, ['schlag']],
+    ['schlag', 'Zuschlagen', () => taste('Dreimal Linksklick', 'Dreimal X', 'Dreimal [[schlag]]'), () => rang() >= 1 && nah(11), () => hat('LLL') ? 1 : hat('LL') ? .66 : hat('L') ? .33 : 0, ['schlag'], 'LLL'],
+    ['schritt', 'Ausweichen', () => taste('Umschalt', 'B', '[[dash]]') + ' antippen, wenn er ausholt', () => rang() >= 1 && nah(7, g => g.z === 'schlag'), () => H.dash > 0 ? 1 : 0, ['dash']],
+    ['parade', 'Parade', () => `Goldenes Zeichen: ${taste('F', 'LB', '[[schild]]')} kurz antippen`, () => rang() >= 1 && nah(7, g => g.z === 'schlag' && !g.rot), () => z.p || 0, ['schild']],
+    ['schwer', 'Schwerer Hieb', () => `${taste('Rechtsklick', 'Y', '[[charge]]')} bricht seine Haltung schneller`, () => rang() >= 1 && nah(9), () => hat('S') ? 1 : 0, ['charge'], 'S'],
+    ['sprung', 'Springen', () => taste('Leertaste', 'A', '[[sprung]]') + ' antippen', () => rang() >= 3 && ruhig(), () => H.boden ? 0 : 1, ['sprung']],
+    ['lernpunkt', 'Lernpunkt', () => `Öffne ${taste('mit T', 'mit der Ansicht-Taste', '[[pause]]')} das Arsenal und lerne eine Kombo`, () => rang() >= 3 && ruhig() && H.punkte > 0, () => F.gesehen('kombo') ? 1 : 0, ['pause']],
+    ['rolle', 'Rolle', () => `${taste('Umschalt', 'B', '[[dash]]')} doppelt antippen: doppelt so weit`, () => rang() >= (S.runde > 0 ? 0 : 4), () => H.rollt ? 1 : 0, ['dash']],
+    ['mischen', 'Mischen', () => 'Leicht, leicht, schwer. Jede Folge ist eine eigene Kombo.', () => rang() >= 4 && nah(9), () => hat('LLS') ? 1 : hat('LL') ? .66 : hat('L') ? .33 : 0, ['schlag', 'charge'], 'LLS'],
+    ['fluegel', 'Flügelschild', () => `${taste('F', 'LB', '[[schild]]')} halten: Die Schwingen schließen sich vor dir`, () => rang() >= 4 && nah(16), dt => (z.a = (z.a || 0) + (H.schild > .9 ? dt : 0)) / .5, ['schild']],
+    ['laden', 'Laden', () => taste('Rechtsklick halten, bis es blitzt', 'Y halten, bis es blitzt', '[[charge]] halten, bis es blitzt') + ', dann loslassen', () => rang() >= 4 && nah(12), () => hat('C') ? 1 : Math.min(.9, H.lade / .38 * .9), ['charge'], 'C'],
+  ];
+  const knoepfe = a => document.querySelectorAll('[data-taste]').forEach(b => b.classList.toggle('zeigt', a.includes(b.dataset.taste))), kennt = id => F.gesehen('l-' + id) || (id !== 'rolle' && (S.runde > 0 || F.gesehen('training'))), zu = w => { l = null; ok = 0; warte = w; document.body.classList.remove('lotst'); knoepfe([]); };
+  return { get id() { return l?.[0] || null; }, ALLE, parade() { z.p = 1; }, zu,
+    update(dt) {
+      if (S.phase !== phase) { phase = S.phase; if (l && !ok) zu(.6); warte = Math.min(warte, 1); }   // neuer Abschnitt: die alte Lektion passt nicht mehr
+      if (stoert()) { document.body.classList.remove('lotst'); return; }   // immer nur eine Sache im Bild
+      if (!l) { if ((warte -= dt) > 0) return; l = ALLE.find(x => !kennt(x[0]) && (mal[x[0]] || 0) < 3 && x[3]()); if (!l) { warte = .15; return; } z = {}; zeit = 0; yaw = S.yaw; titel.textContent = l[1]; text.innerHTML = symbolText(l[2]()); folge.innerHTML = l[6] ? [...l[6]].map(zeichen).join('') : ''; E.classList.remove('ok'); balken.style.transform = 'scaleX(0)'; knoepfe(l[5]); }
+      document.body.classList.add('lotst'); if (ok > 0) { if ((ok -= dt) <= 0) zu(H.kampf ? 8 : 1.6); return; }
+      const f = Math.min(1, l[4](dt) || 0); balken.style.transform = `scaleX(${f})`; if (f >= 1) { F.merke('l-' + l[0]); ok = .8; E.classList.add('ok'); knoepfe([]); ton('tick'); return; }
+      if ((zeit += dt) > 12) { mal[l[0]] = (mal[l[0]] || 0) + 1; zu(7); }   // nicht aufdrängen: später noch einmal, höchstens dreimal
+    } };
 }

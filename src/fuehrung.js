@@ -25,6 +25,8 @@ export function baueFuehrung({ an, ton, symbolText }) {
   return F;
 }
 /** Texte je Bereich. t(Tastatur, Controller, Touch) */
+/** Beim ersten Öffnen reicht eine einzige Karte. Alles Weitere steht hinter dem Fragezeichen */
+export const KURZ = { kombo: 3, technik: 1, kunst: 1, special: 0, haken: 1, stern: 1, waffe: 1, item: 1, schmiede: 0 };
 export const TOUREN = {
   kampf: t => [['.held', 'Leben und Energie', 'Oben dein Leben, darunter die Energie für Superschläge und Ahnenkraft. Treffer füllen sie auf.'], ['.held .stufe', 'Stufe und Erfahrung', 'Jeder Sieg bringt Erfahrung. Ist die Leiste voll, steigst du auf und bekommst einen Lernpunkt.'], ['.auftrag', 'Dein Auftrag', 'Hier steht, was als Nächstes zu tun ist. Das Zeichen im Bild zeigt den Weg.'], ['.slots', 'Kampfkünste und Specials', 'Was hell leuchtet, ist bereit.'], ['[data-taste=schlag]', 'Leicht und schwer', 'Beide Tasten mischen: Jede Folge ist eine eigene Kombo.'], ['[data-taste=special1]', 'Specials', 'Austeilen füllt den goldenen Kreis, Einstecken den roten. Voll heißt bereit.'], ['[data-taste=pause]', 'Pause und Arsenal', 'Hier lernst du neue Kombos, speicherst und liest deine Ziele.']],
   kombo: () => [['.punkte', 'Lernpunkte', 'Einer je Stufe, dazu welche für Ziele, Bosse und Verstecke. Such dir einen Zweig aus und bau ihn aus.'], ['.linien', 'Fünf Zweige', 'Vier beginnen mit einer anderen Mischung aus zwei Hieben. Der fünfte gehört den Superschlägen.'], ['.feld', 'Der Skilltree', 'Von links nach rechts wird die Kombo länger. Ganz rechts wartet das Finale. Helle Zeichen kannst du sofort lernen.'], ['.detail', 'Lernen', 'Tippe ein Zeichen an: Hier siehst du die Tastenfolge, die Wirkung und den Preis.']],

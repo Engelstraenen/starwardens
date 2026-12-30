@@ -12,8 +12,8 @@ import { baueGegner } from './gegner.js';
 import { KUNST, PASSIV, WAFFEN, HAKEN, MEISTER } from './arsenal.js';
 import { FREI, ergaenze } from './kombo.js';
 import { maleBaum } from './baum.js';
-import { baueFuehrung, TOUREN } from './fuehrung.js';
-import { baueLehre } from './lehre.js';
+import { baueFuehrung, TOUREN, KURZ } from './fuehrung.js';
+import { baueLehre, baueLotse } from './lehre.js';
 import { UNIKATE, EIG, TYPEN, PLUS } from './feinde.js';
 import { ITEMS, PLATZ, RANG, STREU, item, baueBeute } from './beute.js';
 import { NOTIZEN, FEUER } from './funde.js';
@@ -170,10 +170,10 @@ function meistere(m) { if (H.meister.has(m.id) || H.stern < m.preis || (m.vor &&
 const hakenE = $('.hakenplatz'), hakenT = $('[data-taste=haken]');
 const kunstE = [...document.querySelectorAll('[data-kunst]')], waffeE = $('.waffe');
 /** Steuerungstafel am Handy: Zeichen statt Tasten */
-const TOUCH = [['schlag', 'Leichter Hieb'], ['charge', 'Schwerer Hieb, halten lädt in 3 Stufen'], ['dash', 'Ausweichen'], ['sprung', 'Springen. Mehr Flügelkraft lernst du von Bossen'], ['schild', 'Parade, halten für Flügelschild'], ['aurora', 'Ehre-Special: lädt, wenn du triffst'], ['roar', 'Wut-Special: lädt, wenn du getroffen wirst'], ['klingensturm', 'Kampfkünste, je nach Wahl'], ['ahnen', 'Ahnenstufe bei voller Energie'], ['feuer', 'Schießen, zeigt deine Waffe'], ['wechsel', 'Waffe wechseln'], ['haken', 'Kettenhaken, sobald du ihn hast'], ['ziel', 'Ziel festhalten'], ['aktion', 'Aktion'], ['pause', 'Pause, Arsenal, Speichern']];
+const TOUCH = [['schlag', 'Leichter Hieb'], ['charge', 'Schwerer Hieb, halten lädt in 3 Stufen'], ['dash', 'Kurzer Schritt. Doppelt tippen: Rolle'], ['sprung', 'Springen. Mehr Flügelkraft lernst du von Bossen'], ['schild', 'Parade, halten für Flügelschild'], ['aurora', 'Ehre-Special: lädt, wenn du triffst'], ['roar', 'Wut-Special: lädt, wenn du getroffen wirst'], ['klingensturm', 'Kampfkünste, je nach Wahl'], ['ahnen', 'Ahnenstufe bei voller Energie'], ['feuer', 'Schießen, zeigt deine Waffe'], ['wechsel', 'Waffe wechseln'], ['haken', 'Kettenhaken, sobald du ihn hast'], ['ziel', 'Ziel festhalten'], ['aktion', 'Aktion'], ['pause', 'Pause, Arsenal, Speichern']];
 function touchTafel() { const d = $('.steuerung'); if (I.art !== 'touch') return; d.classList.add('mitbild'); const da = { aurora: 'ehre', roar: 'wut', klingensturm: 'kunst', haken: 'haken' }; d.innerHTML = TOUCH.filter(([n]) => (!da[n] || H.gabe.has(da[n])) && (n !== 'ahnen' || H.ahnenFrei) && (!/^(feuer|wechsel)$/.test(n) || H.waffen.length)).map(([n, t]) => `<div><dt><i class="zk">${symbol(n)}</i></dt><dd>${t}</dd></div>`).join(''); }
 $('.steuerung').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.hidden = true; });
-const feuerE = document.querySelector('[data-taste=feuer]'); for (const [n, t] of Object.entries({ schlag: 'Leichter Hieb', charge: 'Schwerer Hieb, halten lädt', dash: 'Ausweichen', sprung: 'Sprung', schild: 'Parade, halten für Flügelschild', ahnen: 'Ahnenkraft', aktion: 'Aktion', feuer: 'Schuss', wechsel: 'Waffe wechseln', haken: 'Kettenhaken', ziel: 'Ziel festhalten', pause: 'Pause' })) zeichne(document.querySelector(`[data-taste=${n}]`), n, '', t);
+const feuerE = document.querySelector('[data-taste=feuer]'); for (const [n, t] of Object.entries({ schlag: 'Leichter Hieb', charge: 'Schwerer Hieb, halten lädt', dash: 'Ausweichen, doppelt tippen für die Rolle', sprung: 'Sprung', schild: 'Parade, halten für Flügelschild', ahnen: 'Ahnenkraft', aktion: 'Aktion', feuer: 'Schuss', wechsel: 'Waffe wechseln', haken: 'Kettenhaken', ziel: 'Ziel festhalten', pause: 'Pause' })) zeichne(document.querySelector(`[data-taste=${n}]`), n, '', t);
 /** Zeichen in der Leiste rechts unten */
 function zeichen2(zeile, n) { let e = zeile.querySelector('.bild'); if (!e) { e = document.createElement('i'); e.className = 'bild'; zeile.append(e); } if (e._n !== n) { e._n = n; e.innerHTML = symbol(n); } }
 function arsenalZeigen() { zeichen2(hakenE, 'haken'); H.kunst.forEach((id, i) => { const k = id && H.kuenste.name(id), t = document.querySelector(`[data-taste=kunst${i + 1}]`); tx(kunstE[i].children[1], k ? k.name : 'leer'); zeichen2(kunstE[i], k ? k.passiv ? 'passiv' : k.id : 'leer'); kunstE[i].classList.toggle('passiv', !!k?.passiv); zeichne(t, k ? k.passiv ? 'passiv' : k.id : 'leer', '', k ? k.name : 'Kampfkunst, leer'); t.classList.toggle('passiv', !k || !!k.passiv); }); }
@@ -235,10 +235,11 @@ const LEHRE = !Q.has('test') || Q.has('lehre'), epE = $('.ep-leiste i'), epT = $
 const symbolText = t => t.replace(/\[\[(\w+)\]\]/g, (_, n) => `<i class="zk">${symbol(n)}</i>`);
 const F = baueFuehrung({ ton, symbolText, an: a => { if (a) { vorTour = S.lage; if (vorTour === 'spiel') lage('fuehrung'); } else if (S.lage === 'fuehrung') lage(vorTour); } });
 /** Einführung eines Bereichs: beim ersten Öffnen von selbst, über das Fragezeichen jederzeit wieder */
-function zeigeTour(id, nochmal) { if (!LEHRE || !TOUREN[id]) return false; return F.zeige(id, TOUREN[id](taste), { nochmal }); }
+function zeigeTour(id, nochmal) { if (!LEHRE || !TOUREN[id] || (!nochmal && !(id in KURZ))) return false; const t = TOUREN[id](taste); return F.zeige(id, nochmal ? t : [t[KURZ[id]]], { nochmal }); }
 const L = baueLehre({ H, S, I, G, FX, ton, taste, symbolText, zeichen, platz: () => { const z = ORT.start[1] - 7; return V(mitte(z) + ORT.start[0], 0, z); } });
+const LO = baueLotse({ H, S, G, F, ton, taste, symbolText, zeichen, stoert: () => S.aktion || ['hinweis', 'ort', 'rede'].some(k => UI[k].classList.contains('an')) || H.tot });
 /** Einführungen mitten im Spiel, sobald der Bereich zum ersten Mal auftaucht */
-function touren(dt) { if (epZ > 0 && (epZ -= dt) <= 0) { epT.classList.remove('an'); epS = 0; } if (!LEHRE || L.an || F.offen) return; S.tz = (S.tz || 0) + dt; if (S.tz < 1.2) return; if (S.tour && UI.boss.classList.contains('an')) { const t = S.tour; S.tour = null; if (zeigeTour(t)) return; } if (H.waffen.length && body.classList.contains('bewaffnet') && !F.gesehen('gewehr')) { zeigeTour('gewehr'); return; } if (S.phase !== 'vor' && !F.gesehen('kampf')) zeigeTour('kampf'); }
+function touren(dt) { if (epZ > 0 && (epZ -= dt) <= 0) { epT.classList.remove('an'); epS = 0; } if (!LEHRE || L.an || F.offen) return; LO.update(dt); }
 H.beiXp = n => { epS += n; epZ = 1.6; epT.textContent = `+${epS} EP`; epT.classList.add('an'); };
 
 // ---------- Tafel (Pause, Ausbau, Ende) ----------
@@ -256,8 +257,6 @@ function lesen(d) { S.funde.add(d.n.id + '-n'); scene.remove(d.g); dinge = dinge
 const bei = (z, dx = 0) => { const x = mitte(z) + dx; return V(x, hoehe(x, z), z); };
 function welle(liste, danach) { S.wellen = { liste, i: 0, danach }; naechsteWelle(); }
 function naechsteWelle() { const w = S.wellen, z = w.liste[w.i++]; for (const [dx, zz, o] of z) G.legion((o?.y ? 0 : mitte(zz)) + dx, zz, typeof o === 'string' ? { typ: o } : o); AU.setMood?.('combat'); }
-/** Kurze Hinweise im ersten Kampf, einer nach dem anderen */
-function kampfTipps() { const T = [[.5, 'Leicht und schwer mischen: jede Folge gibt einen anderen Hieb'], [9, `${taste('Rechtsklick', 'Y', '[[charge]]')} halten lädt in drei Stufen`], [18, `Goldenes Zeichen: kurz ${taste('F', 'LB', '[[schild]]')} antippen und zurückschlagen`], [27, `Rotes Zeichen: mit ${taste('Umschalt', 'B', '[[dash]]')} ausweichen`], [38, 'Kniet ein Gegner, beendet der nächste Hieb den Kampf']]; T.forEach(([t, x]) => setTimeout(() => { if (S.phase === 'marktKampf' && S.lage === 'spiel') hinweis(x, 5.5); }, t * 1000)); }
 function zwboss(typ, z, danach, x = mitte(z)) { G.leeren(); S.wellen = { liste: [], i: 0, danach }; const g = G.legion(x, z, { typ }); g.pos.y = hoehe(g.pos.x, z) + 7; g.warte = 1.6; bossleiste(g); AU.setMood?.('boss'); return g; }
 /** Kurzer Auftritt eines Zwischenbosses. Solaris und der Gegner stehen sich gegenüber */
 function zwszene(z, worte, ende) { const g = G.zwboss, p = g.pos, y = hoehe(p.x, z), a = H.pos; H.blick = Math.atan2(p.x - a.x, p.z - a.z); g.warte = 99; g.ruht = true; const n = V(p.x - a.x, 0, p.z - a.z).normalize(), s = V(n.z, 0, -n.x), k = (v, h, r) => V(p.x, y + h, z).addScaledVector(n, v).addScaledVector(s, r); szene([[worte[0][2], k(-6.5, .7, 2.6), k(-5, 1.1, 1.8), k(0, 1.4, 0), k(0, 2.2, 0), () => { rede(worte[0][0], worte[0][1], worte[0][2]); ton('boss'); body.classList.add('bosszeigt'); S.fuell = 0; }], [worte[1][2], V(a.x, a.y + 1.9, a.z).addScaledVector(n, -4.4).addScaledVector(s, -1.6), V(a.x, a.y + 1.8, a.z).addScaledVector(n, -3.9).addScaledVector(s, -1.3), k(0, 1.6, 0), k(0, 1.6, 0), () => rede(worte[1][0], worte[1][1], worte[1][2])]], () => { g.ruht = false; if (!g.tot) g.warte = .8; S.yaw = H.blick; ende(); }); }
@@ -275,7 +274,7 @@ const KAP = {
   /** Übungsplatz: spielbares Tutorial. danach: was folgt, ohne Angabe der Markt */
   training(danach) { S.phase = 'training'; S.wellen = null; G.leeren(); G.druck = 1; H.pos.set(mitte(ORT.start[1]) + ORT.start[0], hoehe(mitte(ORT.start[1]) + ORT.start[0], ORT.start[1]), ORT.start[1]); H.blick = S.yaw = Math.PI; auftrag('Training', null); L.start(() => { F.merke('training'); G.leeren(); H.hp = H.hpMax; H.reihe.length = 0; G.druck = 3; if (typeof danach === 'function') return danach(); H.gibXp(40); KAP.markt(); }); },
   markt() { S.phase = 'markt'; AU.setMood?.('explore'); auftrag('Zum Markt von Khepri', bei(ORT.markt[1] + 8)); ort('Khepri', 'Minen, Staubzüge, Wasserhandel'); lager(H.pos); },
-  marktKampf() { S.phase = 'marktKampf'; rede('Solaris', 'Nulllegion. Mitten zwischen den Zelten.'); auftrag('Markt befreien', null); welle([[[-4, -52], [4, -54], [0, -60]], [[-7, -50, 'klinge'], [6, -58], [0, -64, 'schild'], [9, -66, 'schuetze']], [[-6, -48, 'spreng'], [6, -48, 'spreng'], [-8, -60], [8, -60], [0, -66, 'schwer']], [[0, -62, { unik: 'rostzahn' }], [-5, -58, 'klinge'], [5, -58, 'klinge'], [0, -70, 'schild']]], () => { S.haupt.markt = 1; lerneKlein('ehre'); KAP.eintreiber(); }); kampfTipps(); },
+  marktKampf() { S.phase = 'marktKampf'; rede('Solaris', 'Nulllegion. Mitten zwischen den Zelten.'); auftrag('Markt befreien', null); welle([[[-4, -52], [4, -54], [0, -60]], [[-7, -50, 'klinge'], [6, -58], [0, -64, 'schild'], [9, -66, 'schuetze']], [[-6, -48, 'spreng'], [6, -48, 'spreng'], [-8, -60], [8, -60], [0, -66, 'schwer']], [[0, -62, { unik: 'rostzahn' }], [-5, -58, 'klinge'], [5, -58, 'klinge'], [0, -70, 'schild']]], () => { S.haupt.markt = 1; lerneKlein('ehre'); KAP.eintreiber(); }); },
   /** Zwischenboss 1 */
   eintreiber(kurz) { S.phase = 'eintreiber'; lager(bei(-44)); auftrag('Den Eintreiber stellen', null); const los = () => { G.druck = 4; hinweis('Pariere das Gold, weiche dem Rot aus. Ist seine Haltung gebrochen, vollstrecke ihn.', 5.5); }; zwboss('eintreiber', -66, () => { S.haupt.eintreiber = 1; H.punkte++; kisten(); KAP.bruecke(); }); if (kurz === true) { angeschlagen('eintreiber'); return los(); } zwszene(-66, [['Krail', 'Khepri hat Schulden bei mir. Mein Eintreiber nimmt auch Knochen.', 3.6], ['Solaris', 'Dann fang bei mir an.', 2.2]], los); },
   /** Geheimer Boss im vergessenen Schacht. Danach geht die Geschichte dort weiter, wo sie war */
@@ -370,7 +369,7 @@ function ende() {
   szene([[5.2, V(Am.x + 7, Am.y + 2.4, Am.z + 20), V(Am.x + 3, Am.y + 3.4, Am.z + 24), V(H.pos.x, H.pos.y + 1.5, H.pos.z), V(H.pos.x, H.pos.y + 1.6, H.pos.z), () => rede('Solaris', 'Jede Geisel. Jeder Zug. Und auf der letzten Seite ein Empfänger in Auralis.', 5)], [5.4, V(Am.x - 12, Am.y + 9, Am.z + 34), V(Am.x - 16, Am.y + 20, Am.z + 46), V(H.pos.x, H.pos.y + 2, H.pos.z), V(H.pos.x, H.pos.y + 14, H.pos.z - 40), () => rede('Solaris', 'Unterschrieben: Varkon. Er baut das Netz wieder auf. Mit Menschen.', 5.2)]], () => {
     tafel('Khepri atmet auf', '', [['Weiter zu New Game Plus', () => location.reload(), plus ? 'Alles Gelernte bleibt. Gegner werden stärker, die obere Ebene ist neu besetzt' : 'Du lernst fliegen. Zweite Ebene in jedem Abschnitt, neue Bossattacken, Sternstahl für neue Waffenfähigkeiten']]); const l = document.createElement('ul'); l.className = 'ziele wertung'; l.innerHTML = [['Rang', rang], ['Zeit', `${m}:${s}`], ['Verstecke', `${geheim}/${orte.length}`], ...(plus ? [['Obere Ebene', `${oben}/${ETAGEN.length}`]] : []), ['Aufzeichnungen', `${zettel}/${NOTIZEN.length}`], ['Unikate besiegt', `${uni}/${Object.keys(UNIKATE).length}`], ['Nebenziele', `${neb}/${Object.keys(NEBEN).length}`], ['Gegner', S.besiegt], ['Stürze', S.tode]].map(([a, b]) => `<li>${a} <span>${b}</span></li>`).join(''); $('.tafel p').replaceChildren(l); });
 }
-function bossleiste(g) { S.tour = g.zw ? 'boss' : 'mech'; UI.boss.classList.toggle('klein', !!g.zw); UI.boss.querySelector('h2').textContent = g.name; S.fuell = 1; UI.boss.classList.add('an'); }
+function bossleiste(g) { UI.boss.classList.toggle('klein', !!g.zw); UI.boss.querySelector('h2').textContent = g.name; S.fuell = 1; UI.boss.classList.add('an'); }
 
 // ---------- Kamera ----------
 const kZiel = V(), kPos = V(), kBlick = V(), kStart = V(); let kd = 5.2, kInit = false;
@@ -470,7 +469,7 @@ function beginne(m) {
   $('.blende').classList.add('zu'); if (I.art === 'touch') vollbild();
   setTimeout(() => { G.leeren(); titelMech = null; G.haerte = 1 + (S.runde || 0) * .8; aufbau(); arsenalZeigen(); lage('spiel'); S.yaw = Math.PI; kInit = false;
     if (m === 'training') KAP.training(() => location.reload()); else if (m === 'grube') { H.pos.copy(bei(-212)); KAP.grube(); } else if (m === 'schnell') { schnellLaden(); return; } else if (m === 'weiter' && d?.phase && d.ort) { S.punkt = { phase: d.phase, p: V(...d.ort), blick: Math.PI }; zurueck(); return; }
-    else szeneVorgeschichte(() => { $('.blende').classList.add('zu'); setTimeout(() => { S.yaw = Math.PI; kInit = false; LEHRE && !F.gesehen('training') ? KAP.training() : KAP.markt(); $('.blende').classList.remove('zu'); }, 450); });
+    else szeneVorgeschichte(() => { $('.blende').classList.add('zu'); setTimeout(() => { S.yaw = Math.PI; kInit = false; KAP.markt(); $('.blende').classList.remove('zu'); }, 450); });
     $('.blende').classList.remove('zu'); }, 620);
 }
 { const q = lies(SCHNELL); $('[data-menue=schnell]').hidden = !q?.ort; const d = stand(); if (d?.runde > 0) S.runde = d.runde; $('[data-menue=weiter]').hidden = !(d?.phase && d.ort); if (d?.rekord) $('[data-menue=grube]').textContent = `Kampfgrube, Rekord Welle ${d.rekord}`; if (d?.runde) $('[data-menue=start]').textContent = `Runde ${d.runde + 1} starten`; }
@@ -485,7 +484,7 @@ function aufwaermen() {
 }
 aufwaermen(); if (!Q.has('cam')) titelBild(); arsenalZeigen();
 let fz2; BE.beiFund = (it, neu) => { const e = $('.fund'); e.className = `fund an rang${it.rang}`; e.innerHTML = `<i>${RANG[it.rang]}, ${PLATZ[it.platz]}</i><b>${it.name}</b><span>${it.text}</span><em>${neu ? 'Angelegt' : `Im Arsenal anlegen (${taste('T', 'Ansicht-Taste', 'Pause')})`}</em>`; clearTimeout(fz2); fz2 = setTimeout(() => e.classList.remove('an'), 5200); sichere(); };
-H.beiGeist = () => neben('geist'); H.beiParade = () => { neben('parade'); L.parade(); }; H.beiLeerPlatz = () => hinweis(`Dieser Platz ist frei. Specials lernst du im Arsenal (${taste('T', 'Ansicht-Taste', 'Pause')})`, 2.6);
+H.beiGeist = () => neben('geist'); H.beiParade = () => { neben('parade'); L.parade(); LO.parade(); }; H.beiLeerPlatz = () => hinweis(`Dieser Platz ist frei. Specials lernst du im Arsenal (${taste('T', 'Ansicht-Taste', 'Pause')})`, 2.6);
 // Controller in Menüs: Stick und Steuerkreuz wählen, A bestätigt, B geht zurück, LB und RB wechseln die Reiter
 const padAlt = {}; I.menue = (an, y, x) => {
   const sichtbar = b => !b.disabled && b.offsetParent !== null, T = $('.techniken'), feld = F.offen ? $('.fuehrung') : S.lage === 'menue' ? $('.menue nav') : S.lage !== 'tafel' ? null : T.hidden ? $('.wahl') : T; if (!feld) { for (const k in padAlt) padAlt[k] = true; return; }
@@ -496,6 +495,6 @@ const padAlt = {}; I.menue = (an, y, x) => {
   else if (neu('zu') && F.offen) F.zu(); else if (neu('zu') && !T.hidden) T.querySelector('.zu').click();
   for (const k in jetzt) padAlt[k] = !!jetzt[k];
 };
-window.__fx = { NA, wetter: n => { wetterNr = n; wetter(); }, fx, scene, ebene: EBENE, PLUS, F, L, zeigeTour, BE, aufbau, schnellSichern, schnellLaden, zurueck, ladeStand, get dinge() { return dinge; }, kisten, sichere, stand, beginne, arsenalZeigen, szeneVorgeschichte, technikTafel, pause, ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
+window.__fx = { LO, F, NA, wetter: n => { wetterNr = n; wetter(); }, fx, scene, ebene: EBENE, PLUS, F, L, zeigeTour, BE, aufbau, schnellSichern, schnellLaden, zurueck, ladeStand, get dinge() { return dinge; }, kisten, sichere, stand, beginne, arsenalZeigen, szeneVorgeschichte, technikTafel, pause, ready: true, renderer, frame, W, S, H, G, I, FX, KAP, lage, szeneJack, szeneVerdict, camera }; schritt();
 renderer.setAnimationLoop(ms => frame(ms / 1000));
 if (!Q.has('cam')) setTimeout(() => { if (S.lage === 'laden') lage('menue'); }, Q.has('test') ? 0 : Math.max(0, 2000 - (performance.now() - beginn)));
